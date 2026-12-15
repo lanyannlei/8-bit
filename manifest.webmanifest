@@ -1,0 +1,17 @@
+{
+  "name": "沁沁的游戏世界冒险",
+  "short_name": "像素大冒险",
+  "description": "8-BIT 像素横版动作小游戏：五大关卡 × 五场首领战，手机 / 平板 / 电脑即点即玩",
+  "lang": "zh-CN",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0b0a18",
+  "theme_color": "#0b0a18",
+  "icons": [
+    { "src": "assets/icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "assets/icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "assets/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

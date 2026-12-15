@@ -1914,46 +1914,49 @@
         ctx.restore();
       }
 
-      // 本体星核（112 视觉 / 56 受击）
+      // 本体星核（112 视觉 / 56 受击）—— OPT-07：受击闪白走白剪影层，iOS<18 同样生效
       const pulse = 1 + Math.sin(time * 3.2) * 0.05;
-      ctx.save();
-      ctx.scale(pulse, pulse);
-      if (flash) ctx.filter = "brightness(2.6)";
-      // 四芒星躯体
-      const g = ctx.createRadialGradient(0, -8, 6, 0, 0, 58);
-      g.addColorStop(0, "#fff6d8");
-      g.addColorStop(0.45, "#7cd8ff");
-      g.addColorStop(1, "#2b2352");
-      ctx.fillStyle = g;
-      ctx.beginPath();
-      ctx.moveTo(0, -56);
-      ctx.lineTo(16, -16);
-      ctx.lineTo(56, 0);
-      ctx.lineTo(16, 16);
-      ctx.lineTo(0, 56);
-      ctx.lineTo(-16, 16);
-      ctx.lineTo(-56, 0);
-      ctx.lineTo(-16, -16);
-      ctx.closePath();
-      ctx.fill();
-      ctx.strokeStyle = "#b9f6ff";
-      ctx.lineWidth = 3;
-      ctx.stroke();
-      // 核心弱点（受击 56×56）
-      const coreHot = stunned || boss.fist.vulnerable;
-      const cg = ctx.createRadialGradient(0, 0, 2, 0, 0, 28);
-      cg.addColorStop(0, flash ? "#ffffff" : coreHot ? "#ffe28a" : "#eafcff");
-      cg.addColorStop(1, coreHot ? "rgba(255,180,60,0.2)" : "rgba(124,242,255,0.15)");
-      ctx.fillStyle = cg;
-      ctx.beginPath();
-      ctx.arc(0, 0, 28, 0, Math.PI * 2);
-      ctx.fill();
-      // 核心瞳孔
-      ctx.fillStyle = "#10122e";
-      ctx.beginPath();
-      ctx.arc(Math.sin(time * 1.4) * 6, Math.cos(time * 1.1) * 4, 9, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
+      const drawWeaverCore = (g) => {
+        g.save();
+        g.scale(pulse, pulse);
+        // 四芒星躯体
+        const grad = g.createRadialGradient(0, -8, 6, 0, 0, 58);
+        grad.addColorStop(0, "#fff6d8");
+        grad.addColorStop(0.45, "#7cd8ff");
+        grad.addColorStop(1, "#2b2352");
+        g.fillStyle = grad;
+        g.beginPath();
+        g.moveTo(0, -56);
+        g.lineTo(16, -16);
+        g.lineTo(56, 0);
+        g.lineTo(16, 16);
+        g.lineTo(0, 56);
+        g.lineTo(-16, 16);
+        g.lineTo(-56, 0);
+        g.lineTo(-16, -16);
+        g.closePath();
+        g.fill();
+        g.strokeStyle = "#b9f6ff";
+        g.lineWidth = 3;
+        g.stroke();
+        // 核心弱点（受击 56×56）
+        const coreHot = stunned || boss.fist.vulnerable;
+        const cg = g.createRadialGradient(0, 0, 2, 0, 0, 28);
+        cg.addColorStop(0, flash ? "#ffffff" : coreHot ? "#ffe28a" : "#eafcff");
+        cg.addColorStop(1, coreHot ? "rgba(255,180,60,0.2)" : "rgba(124,242,255,0.15)");
+        g.fillStyle = cg;
+        g.beginPath();
+        g.arc(0, 0, 28, 0, Math.PI * 2);
+        g.fill();
+        // 核心瞳孔
+        g.fillStyle = "#10122e";
+        g.beginPath();
+        g.arc(Math.sin(time * 1.4) * 6, Math.cos(time * 1.1) * 4, 9, 0, Math.PI * 2);
+        g.fill();
+        g.restore();
+      };
+      if (flash) global.SpriteBank.drawWhitened(ctx, cx, cy, 170, 170, drawWeaverCore);
+      else drawWeaverCore(ctx);
 
       // 超新星护盾层
       for (let i = 0; i < boss.shieldLayer; i++) {
@@ -2046,72 +2049,75 @@
         ctx.fillRect(Math.cos(a) * r - 5, Math.sin(a) * r * 0.55 - 5, 10, 10);
       }
 
-      // 本体：像素帝皇躯干（130×150 受击区）
+      // 本体：像素帝皇躯干（130×150 受击区）—— OPT-07：受击闪白走白剪影层，iOS<18 同样生效
       const pulse = 1 + Math.sin(time * 2.6) * 0.03;
-      ctx.save();
-      ctx.scale(pulse, pulse);
-      if (flash) ctx.filter = "brightness(2.4)";
+      const drawEmperorBody = (c2) => {
+        c2.save();
+        c2.scale(pulse, pulse);
       // 披风/躯干（像素阶梯轮廓）
-      const bodyG = ctx.createLinearGradient(0, -75, 0, 75);
+      const bodyG = c2.createLinearGradient(0, -75, 0, 75);
       bodyG.addColorStop(0, phase >= 3 ? "#5c2340" : "#2c2458");
       bodyG.addColorStop(0.55, phase >= 3 ? "#3b1230" : "#1c1840");
       bodyG.addColorStop(1, "#120e28");
-      ctx.fillStyle = bodyG;
+      c2.fillStyle = bodyG;
       // 梯形披风
-      ctx.beginPath();
-      ctx.moveTo(-34, -70);
-      ctx.lineTo(34, -70);
-      ctx.lineTo(58, 75);
-      ctx.lineTo(-58, 75);
-      ctx.closePath();
-      ctx.fill();
-      ctx.strokeStyle = "#6f5cff";
-      ctx.lineWidth = 3;
-      ctx.stroke();
+      c2.beginPath();
+      c2.moveTo(-34, -70);
+      c2.lineTo(34, -70);
+      c2.lineTo(58, 75);
+      c2.lineTo(-58, 75);
+      c2.closePath();
+      c2.fill();
+      c2.strokeStyle = "#6f5cff";
+      c2.lineWidth = 3;
+      c2.stroke();
       // 肩甲（像素方块）
-      ctx.fillStyle = "#3a2f78";
-      ctx.fillRect(-56, -62, 30, 24);
-      ctx.fillRect(26, -62, 30, 24);
-      ctx.fillStyle = "#8a76c8";
-      ctx.fillRect(-56, -62, 30, 6);
-      ctx.fillRect(26, -62, 30, 6);
+      c2.fillStyle = "#3a2f78";
+      c2.fillRect(-56, -62, 30, 24);
+      c2.fillRect(26, -62, 30, 24);
+      c2.fillStyle = "#8a76c8";
+      c2.fillRect(-56, -62, 30, 6);
+      c2.fillRect(26, -62, 30, 6);
       // 头部 + 皇冠
-      ctx.fillStyle = "#241d4e";
-      ctx.fillRect(-26, -108, 52, 42);
-      ctx.fillStyle = "#ffd24d";
+      c2.fillStyle = "#241d4e";
+      c2.fillRect(-26, -108, 52, 42);
+      c2.fillStyle = "#ffd24d";
       // 五尖像素皇冠
-      ctx.fillRect(-30, -118, 60, 12);
+      c2.fillRect(-30, -118, 60, 12);
       for (let i = 0; i < 5; i++) {
-        ctx.fillRect(-30 + i * 15, -132 + (i === 2 ? -8 : 0), 10, 16 + (i === 2 ? 8 : 0));
+        c2.fillRect(-30 + i * 15, -132 + (i === 2 ? -8 : 0), 10, 16 + (i === 2 ? 8 : 0));
       }
-      ctx.fillStyle = "#ffe866";
-      ctx.fillRect(-6, -128, 12, 12); // 冠心宝石
+      c2.fillStyle = "#ffe866";
+      c2.fillRect(-6, -128, 12, 12); // 冠心宝石
       // 面部：虚空双瞳（像素眼）
       const eyeGlow = phase >= 3 ? "#ff5924" : "#c07cff";
-      ctx.fillStyle = eyeGlow;
-      ctx.shadowColor = eyeGlow;
-      ctx.shadowBlur = 12;
-      ctx.fillRect(-18, -92, 12, 8);
-      ctx.fillRect(6, -92, 12, 8);
-      ctx.shadowBlur = 0;
+      c2.fillStyle = eyeGlow;
+      c2.shadowColor = eyeGlow;
+      c2.shadowBlur = 12;
+      c2.fillRect(-18, -92, 12, 8);
+      c2.fillRect(6, -92, 12, 8);
+      c2.shadowBlur = 0;
       // 胸口虚空核心（像素方核）
       const coreHot = stunned || boss.fist.vulnerable;
-      const cg = ctx.createRadialGradient(0, -18, 2, 0, -18, 30);
+      const cg = c2.createRadialGradient(0, -18, 2, 0, -18, 30);
       cg.addColorStop(0, flash ? "#ffffff" : coreHot ? "#ffe28a" : phase >= 3 ? "#ff8a4d" : "#b98aff");
       cg.addColorStop(1, "rgba(120,80,220,0.12)");
-      ctx.fillStyle = cg;
-      ctx.fillRect(-26, -44, 52, 52);
-      ctx.strokeStyle = coreHot ? "#ffe866" : "#9d7bff";
-      ctx.lineWidth = 3;
-      ctx.strokeRect(-26, -44, 52, 52);
+      c2.fillStyle = cg;
+      c2.fillRect(-26, -44, 52, 52);
+      c2.strokeStyle = coreHot ? "#ffe866" : "#9d7bff";
+      c2.lineWidth = 3;
+      c2.strokeRect(-26, -44, 52, 52);
       // 像素噪点纹理（虚空代码感）
       for (let i = 0; i < 10; i++) {
         const nx = -50 + ((i * 37 + Math.floor(time * 6) * 13) % 100);
         const ny = -60 + ((i * 53) % 120);
-        ctx.fillStyle = i % 3 === 0 ? "rgba(192,124,255,0.5)" : "rgba(124,242,255,0.35)";
-        ctx.fillRect(nx, ny, 6, 4);
+        c2.fillStyle = i % 3 === 0 ? "rgba(192,124,255,0.5)" : "rgba(124,242,255,0.35)";
+        c2.fillRect(nx, ny, 6, 4);
       }
-      ctx.restore();
+      c2.restore();
+      };
+      if (flash) global.SpriteBank.drawWhitened(ctx, cx, cy, 220, 250, drawEmperorBody);
+      else drawEmperorBody(ctx);
 
       // 虚空代码护盾层（紫色像素环）
       for (let i = 0; i < (boss.shieldLayer || 0); i++) {
@@ -2429,4 +2435,55 @@
   }
 
   global.SpriteBank = new SpriteBank();
+
+  // ===== OPT-07：白剪影 / 着色缓存（替代 ctx.filter，iOS < 18 也能受击闪白）=====
+  function makeTintedCopy(src, color) {
+    const c = document.createElement("canvas");
+    c.width = src.naturalWidth || src.width;
+    c.height = src.naturalHeight || src.height;
+    const cc = c.getContext("2d");
+    cc.drawImage(src, 0, 0);
+    cc.globalCompositeOperation = "source-in";
+    cc.fillStyle = color;
+    cc.fillRect(0, 0, c.width, c.height);
+    return c;
+  }
+  function tintOf(src, color) {
+    const key = "__tint_" + color;
+    if (!src[key]) src[key] = makeTintedCopy(src, color);
+    return src[key];
+  }
+  let _flashLayer = null;
+  // 把 drawBody 的绘制结果取成纯白剪影并回贴（保留相机/局部变换）
+  function drawWhitened(ctx, cx0, cy0, w, h, drawBody) {
+    const mt = ctx.getTransform();
+    const lw = Math.ceil(w) + 48, lh = Math.ceil(h) + 48;
+    if (!_flashLayer || _flashLayer.width < lw || _flashLayer.height < lh) {
+      _flashLayer = document.createElement("canvas");
+      _flashLayer.width = lw;
+      _flashLayer.height = lh;
+    }
+    const lc = _flashLayer.getContext("2d");
+    lc.setTransform(1, 0, 0, 1, 0, 0);
+    lc.clearRect(0, 0, lw, lh);
+    lc.translate(lw / 2, lh / 2);
+    lc.transform(mt.a, mt.b, mt.c, mt.d, mt.e, mt.f);
+    lc.translate(-cx0, -cy0);
+    drawBody(lc);
+    lc.setTransform(1, 0, 0, 1, 0, 0);
+    lc.globalCompositeOperation = "source-in";
+    lc.fillStyle = "#ffffff";
+    lc.fillRect(0, 0, lw, lh);
+    lc.globalCompositeOperation = "source-over";
+    const sx = mt.a * cx0 + mt.c * cy0 + mt.e;
+    const sy = mt.b * cx0 + mt.d * cy0 + mt.f;
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.drawImage(_flashLayer, 0, 0, lw, lh, sx - lw / 2, sy - lh / 2, lw, lh);
+    ctx.restore();
+  }
+  global.SpriteBank.whiteOf = (src) => { if (!src.__white) src.__white = makeTintedCopy(src, "#ffffff"); return src.__white; };
+  global.SpriteBank.tintOf = tintOf;
+  global.SpriteBank.drawWhitened = drawWhitened;
+
 })(window);

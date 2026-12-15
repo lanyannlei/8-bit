@@ -26,11 +26,68 @@
   const touchControls = document.getElementById("touch-controls");
   const touchAssist = document.querySelector(".touch-assist");
 
+  // ===== OPT-04：轻量进度持久化（eightbit_save_v1）=====
+  // 只存「解锁进度 / 全作通关 / 各关最佳评级」，不存局内实时坐标，保持短局节奏；读写全部 try/catch 兼容隐私模式
+  const SAVE_KEY = "eightbit_save_v1";
+  function loadSave() {
+    try {
+      const raw = localStorage.getItem(SAVE_KEY);
+      if (raw) {
+        const d = JSON.parse(raw);
+        return {
+          unlockedStage: Math.max(1, Math.min(10, d.unlockedStage | 0 || 1)),
+          clearedAll: !!d.clearedAll,
+          bestRanks: (d.bestRanks && typeof d.bestRanks === "object") ? d.bestRanks : {}
+        };
+      }
+    } catch (e) {}
+    return { unlockedStage: 1, clearedAll: false, bestRanks: {} };
+  }
+  let save = loadSave();
+  function persistSave() {
+    try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) {}
+  }
+  const RANK_ORDER = { S: 3, A: 2, B: 1 };
+  const UNLOCK_NEXT = { 2: 3, 4: 5, 6: 7, 8: 9, 10: 10 }; // 首领击败后解锁的下一关（10 = 全作通关）
+  function unlockStage(id) {
+    if (!id) return;
+    if (id > save.unlockedStage) { save.unlockedStage = id; persistSave(); }
+  }
+  function recordClear(id, rank, gems) {
+    if (!id) return;
+    const next = UNLOCK_NEXT[id] || id;
+    if (next > save.unlockedStage) save.unlockedStage = next;
+    if (id === 10) save.clearedAll = true; // 击破虚空星皇 → 自由选关 / Boss 连战 常驻解锁
+    const prev = save.bestRanks[id];
+    if (!prev || RANK_ORDER[rank] > RANK_ORDER[prev.rank] || (RANK_ORDER[rank] === RANK_ORDER[prev.rank] && gems > (prev.gems | 0))) {
+      save.bestRanks[id] = { rank, gems: gems | 0 };
+    }
+    persistSave();
+  }
+  function applySaveUI() {
+    const dbg = document.getElementById("debug-shortcuts");
+    if (dbg) dbg.classList.toggle("hidden", !godMode && !save.clearedAll);
+  }
+
   // Input State
   const keys = { left: false, right: false, jump: false, attack: false, skill: false, boost: false };
   const justPressed = { jump: false, attack: false, skill: false };
   let boostToggle = false;
+  // OPT-05：触控判定以主指针（pointer: coarse）为准，避免 Windows 触控本 / 精确触控板误弹虚拟按键；
+  // 非粗指针设备默认隐藏，捕获到真实 touchstart 且用户未手动关闭（eightbit_pad_hidden !== "1"）时再唤出；手动切换记忆优先
   let isTouchDevice = ("ontouchstart" in window) || navigator.maxTouchPoints > 0;
+  try {
+    isTouchDevice = !!(window.matchMedia && window.matchMedia("(pointer: coarse)").matches);
+  } catch (e) {}
+  window.addEventListener("touchstart", () => {
+    if (isTouchDevice) return;
+    let manualHidden = false;
+    try { manualHidden = localStorage.getItem("eightbit_pad_hidden") === "1"; } catch (e) {}
+    if (manualHidden) return;
+    isTouchDevice = true;
+    if (scene === "playing" && touchControls) touchControls.classList.remove("hidden");
+    if (typeof syncViewportGate === "function") syncViewportGate();
+  }, { once: true, capture: true });
 
   // Global Game State
   let scene = "cutscene"; // cutscene | title | playing | paused | stageClear | victory
@@ -525,6 +582,7 @@
     const info = (level && STAGE_TO_BOSS[level.id]) || STAGE_TO_BOSS[1];
     const sm = stageSummary(false);
     const sub = `评级 ${sm.rank} · 用时 ${sm.mins}:${sm.secs} · 金币 ${stats.coins} · 蓝宝石 ${stats.gems}/3`;
+    unlockStage(info.id); // OPT-04：通关普通关即解锁对应首领关
     startLevel(info.id, true);
     // 开场横幅改成「上一关成绩 + 首领战开场」：keepProgress 保留金币/分数/击杀，蓝宝石按关清零
     bannerText = `${info.label}通关 → 首领战 · ${info.name}`;
@@ -540,6 +598,7 @@
     victoryOverlay.classList.remove("hidden");
 
     const { mins, secs, finalScore, rank } = stageSummary(isBossCleared);
+    recordClear(level ? level.id : 1, rank, stats.gems); // OPT-04：记录通关/评级/最高蓝宝石，击败 Boss10 常驻解锁连战
 
     document.getElementById("victory-badge").textContent = rank;
 
@@ -4775,139 +4834,145 @@
   // 第四关新小怪程序化绘制：星界浮游炮 / 相位骑士 / 虚空棱镜
   function drawSpireEnemy(e) {
     const cx = e.x + e.w / 2, cy = e.y + e.h / 2;
-    ctx.save();
-    if (e.type === "starturret") {
-      // 悬浮星能炮台：旋转八角星环 + 发光核心
-      const bob = Math.sin(e.anim * 2) * 3;
-      ctx.translate(cx, cy + bob);
-      if (e.hitFlash > 0) ctx.filter = "brightness(2.2)";
-      ctx.strokeStyle = "#7cf2ff";
-      ctx.lineWidth = 3;
-      ctx.rotate(e.anim * 1.2);
-      ctx.beginPath();
-      for (let i = 0; i < 8; i++) {
-        const a = (i / 8) * Math.PI * 2;
-        const r = i % 2 === 0 ? 17 : 11;
-        ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
-      }
-      ctx.closePath();
-      ctx.stroke();
-      ctx.rotate(-e.anim * 2.6);
-      ctx.strokeStyle = "#ffe866";
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.arc(0, 0, 12, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.fillStyle = "#b9f6ff";
-      ctx.beginPath();
-      ctx.arc(0, 0, 6, 0, Math.PI * 2);
-      ctx.fill();
-      if (e.shootCd < 0.45) {
-        ctx.fillStyle = "rgba(255,232,102," + (0.35 + 0.3 * Math.sin(e.anim * 22)) + ")";
-        ctx.beginPath();
-        ctx.arc(0, 0, 10, 0, Math.PI * 2);
-        ctx.fill();
-      }
-    } else if (e.type === "phaseknight") {
-      // 相位骑士：披风虚影 + 长刀；vanish 半透明、appear 蓝光残影预警
-      ctx.translate(cx, e.y + e.h);
-      if (e.state === "vanish") ctx.globalAlpha = 0.22;
-      if (e.state === "appear") {
-        ctx.globalAlpha = 0.55 + 0.35 * Math.sin(e.timer * 40);
-        ctx.filter = "brightness(1.7) hue-rotate(200deg)";
-      }
-      if (e.hitFlash > 0) ctx.filter = "brightness(2.2)";
-      const lean = e.state === "slash" ? e.dir * 10 : 0;
-      // 披风
-      ctx.fillStyle = "#2b2352";
-      ctx.beginPath();
-      ctx.moveTo(-14 + lean, -6);
-      ctx.lineTo(-22 + lean, -e.h + 8);
-      ctx.lineTo(4 + lean, -e.h + 4);
-      ctx.lineTo(10 + lean, -6);
-      ctx.closePath();
-      ctx.fill();
-      // 铠甲躯干
-      ctx.fillStyle = "#4a4478";
-      ctx.fillRect(-11 + lean, -e.h + 6, 22, e.h - 12);
-      // 头盔 + 面甲缝隙
-      ctx.fillStyle = "#6d67a8";
-      ctx.fillRect(-9 + lean, -e.h - 4, 18, 14);
-      ctx.fillStyle = "#7cf2ff";
-      ctx.fillRect(-6 + lean, -e.h + 2, 12, 3);
-      // 长刀（slash 时前伸）
-      const swordLen = e.state === "slash" ? 40 : 28;
-      ctx.strokeStyle = "#cfe8ff";
-      ctx.lineWidth = 4;
-      ctx.beginPath();
-      const sx = 10 * e.dir + lean;
-      ctx.moveTo(sx, -e.h * 0.62);
-      ctx.lineTo(sx + swordLen * e.dir, -e.h * 0.62 - 12);
-      ctx.stroke();
-      if (e.state === "appear") {
-        // 蓝光残影预警环
-        ctx.strokeStyle = "#6f9dff";
-        ctx.lineWidth = 3;
-        ctx.beginPath();
-        ctx.arc(0, -e.h / 2, 26 + 6 * Math.sin(e.timer * 30), 0, Math.PI * 2);
-        ctx.stroke();
-      }
-    } else if (e.type === "voidprism") {
-      // 虚空棱镜：紫黑晶石 + 蓄力红线 / 虚空激光束
-      ctx.translate(cx, cy);
-      if (e.hitFlash > 0) ctx.filter = "brightness(2.2)";
-      if (e.state === "telegraph") {
-        // 红线蓄力预警
-        const t = 1 - e.timer / 1.0;
-        ctx.strokeStyle = "rgba(255,60,80," + (0.35 + t * 0.5) + ")";
-        ctx.lineWidth = 3;
-        ctx.beginPath();
-        ctx.moveTo(-260, 0);
-        ctx.lineTo(260, 0);
-        ctx.stroke();
-      }
-      if (e.state === "burn") {
-        const g = ctx.createLinearGradient(-260, 0, 260, 0);
-        g.addColorStop(0, "rgba(192,124,255,0)");
-        g.addColorStop(0.5, "rgba(220,160,255,0.95)");
-        g.addColorStop(1, "rgba(192,124,255,0)");
-        ctx.fillStyle = g;
-        ctx.fillRect(-260, -11, 520, 22);
-      }
-      ctx.rotate(Math.sin(e.anim * 1.4) * 0.18);
-      ctx.fillStyle = "#3b2258";
-      ctx.beginPath();
-      ctx.moveTo(0, -19);
-      ctx.lineTo(15, 0);
-      ctx.lineTo(0, 19);
-      ctx.lineTo(-15, 0);
-      ctx.closePath();
-      ctx.fill();
-      ctx.strokeStyle = "#c07cff";
-      ctx.lineWidth = 2.5;
-      ctx.stroke();
-      ctx.fillStyle = e.state === "telegraph" ? "#ff3c50" : "#b06cff";
-      ctx.beginPath();
-      ctx.arc(0, 0, 5.5, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    ctx.restore();
-
-    // "!" 预警与迷你血条
-    if (e.state === "telegraph" && e.type === "voidprism") {
-      ctx.fillStyle = "#ff3b4e";
-      ctx.font = "900 18px sans-serif";
-      ctx.textAlign = "center";
-      ctx.fillText("!", e.x + e.w / 2, e.y - 8);
-    }
-    if (e.maxHp > 1 && e.hp < e.maxHp && e.state !== "dead") {
-      ctx.fillStyle = "#160d1c";
-      ctx.fillRect(e.x, e.y - 10, e.w, 5);
-      ctx.fillStyle = "#ff4f5e";
-      ctx.fillRect(e.x + 1, e.y - 9, (e.w - 2) * (e.hp / e.maxHp), 3);
+    if (e.hitFlash > 0) {
+      // OPT-07：受击白剪影——ctx.filter 在 iOS<18 不生效，改为整只怪画进离屏层取白色剪影回贴
+      SpriteBank.drawWhitened(ctx, cx, cy, e.w + 96, e.h + 72, (g) => drawSpireEnemyBody(g, e));
+    } else {
+      drawSpireEnemyBody(ctx, e);
     }
   }
 
+  function drawSpireEnemyBody(g, e) {
+    const cx = e.x + e.w / 2, cy = e.y + e.h / 2;
+    g.save();
+    if (e.type === "starturret") {
+      // 悬浮星能炮台：旋转八角星环 + 发光核心
+      const bob = Math.sin(e.anim * 2) * 3;
+      g.translate(cx, cy + bob);
+      g.strokeStyle = "#7cf2ff";
+      g.lineWidth = 3;
+      g.rotate(e.anim * 1.2);
+      g.beginPath();
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2;
+        const r = i % 2 === 0 ? 17 : 11;
+        g.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+      }
+      g.closePath();
+      g.stroke();
+      g.rotate(-e.anim * 2.6);
+      g.strokeStyle = "#ffe866";
+      g.lineWidth = 2;
+      g.beginPath();
+      g.arc(0, 0, 12, 0, Math.PI * 2);
+      g.stroke();
+      g.fillStyle = "#b9f6ff";
+      g.beginPath();
+      g.arc(0, 0, 6, 0, Math.PI * 2);
+      g.fill();
+      if (e.shootCd < 0.45) {
+        g.fillStyle = "rgba(255,232,102," + (0.35 + 0.3 * Math.sin(e.anim * 22)) + ")";
+        g.beginPath();
+        g.arc(0, 0, 10, 0, Math.PI * 2);
+        g.fill();
+      }
+    } else if (e.type === "phaseknight") {
+      // 相位骑士：披风虚影 + 长刀；vanish 半透明、appear 蓝光残影预警
+      g.translate(cx, e.y + e.h);
+      if (e.state === "vanish") g.globalAlpha = 0.22;
+      if (e.state === "appear") {
+        g.globalAlpha = 0.55 + 0.35 * Math.sin(e.timer * 40);
+        g.filter = "brightness(1.7) hue-rotate(200deg)";
+      }
+      const lean = e.state === "slash" ? e.dir * 10 : 0;
+      // 披风
+      g.fillStyle = "#2b2352";
+      g.beginPath();
+      g.moveTo(-14 + lean, -6);
+      g.lineTo(-22 + lean, -e.h + 8);
+      g.lineTo(4 + lean, -e.h + 4);
+      g.lineTo(10 + lean, -6);
+      g.closePath();
+      g.fill();
+      // 铠甲躯干
+      g.fillStyle = "#4a4478";
+      g.fillRect(-11 + lean, -e.h + 6, 22, e.h - 12);
+      // 头盔 + 面甲缝隙
+      g.fillStyle = "#6d67a8";
+      g.fillRect(-9 + lean, -e.h - 4, 18, 14);
+      g.fillStyle = "#7cf2ff";
+      g.fillRect(-6 + lean, -e.h + 2, 12, 3);
+      // 长刀（slash 时前伸）
+      const swordLen = e.state === "slash" ? 40 : 28;
+      g.strokeStyle = "#cfe8ff";
+      g.lineWidth = 4;
+      g.beginPath();
+      const sx = 10 * e.dir + lean;
+      g.moveTo(sx, -e.h * 0.62);
+      g.lineTo(sx + swordLen * e.dir, -e.h * 0.62 - 12);
+      g.stroke();
+      if (e.state === "appear") {
+        // 蓝光残影预警环
+        g.strokeStyle = "#6f9dff";
+        g.lineWidth = 3;
+        g.beginPath();
+        g.arc(0, -e.h / 2, 26 + 6 * Math.sin(e.timer * 30), 0, Math.PI * 2);
+        g.stroke();
+      }
+    } else if (e.type === "voidprism") {
+      // 虚空棱镜：紫黑晶石 + 蓄力红线 / 虚空激光束
+      g.translate(cx, cy);
+      if (e.state === "telegraph") {
+        // 红线蓄力预警
+        const t = 1 - e.timer / 1.0;
+        g.strokeStyle = "rgba(255,60,80," + (0.35 + t * 0.5) + ")";
+        g.lineWidth = 3;
+        g.beginPath();
+        g.moveTo(-260, 0);
+        g.lineTo(260, 0);
+        g.stroke();
+      }
+      if (e.state === "burn") {
+        const g = g.createLinearGradient(-260, 0, 260, 0);
+        g.addColorStop(0, "rgba(192,124,255,0)");
+        g.addColorStop(0.5, "rgba(220,160,255,0.95)");
+        g.addColorStop(1, "rgba(192,124,255,0)");
+        g.fillStyle = g;
+        g.fillRect(-260, -11, 520, 22);
+      }
+      g.rotate(Math.sin(e.anim * 1.4) * 0.18);
+      g.fillStyle = "#3b2258";
+      g.beginPath();
+      g.moveTo(0, -19);
+      g.lineTo(15, 0);
+      g.lineTo(0, 19);
+      g.lineTo(-15, 0);
+      g.closePath();
+      g.fill();
+      g.strokeStyle = "#c07cff";
+      g.lineWidth = 2.5;
+      g.stroke();
+      g.fillStyle = e.state === "telegraph" ? "#ff3c50" : "#b06cff";
+      g.beginPath();
+      g.arc(0, 0, 5.5, 0, Math.PI * 2);
+      g.fill();
+    }
+    g.restore();
+
+    // "!" 预警与迷你血条
+    if (e.state === "telegraph" && e.type === "voidprism") {
+      g.fillStyle = "#ff3b4e";
+      g.font = "900 18px sans-serif";
+      g.textAlign = "center";
+      g.fillText("!", e.x + e.w / 2, e.y - 8);
+    }
+    if (e.maxHp > 1 && e.hp < e.maxHp && e.state !== "dead") {
+      g.fillStyle = "#160d1c";
+      g.fillRect(e.x, e.y - 10, e.w, 5);
+      g.fillStyle = "#ff4f5e";
+      g.fillRect(e.x + 1, e.y - 9, (e.w - 2) * (e.hp / e.maxHp), 3);
+    }
+  }
   function drawEnemy(e) {
     // ===== 第四关新小怪：程序化绘制（无烘焙精灵）=====
     if (e.type === "starturret" || e.type === "phaseknight" || e.type === "voidprism") {
@@ -4954,7 +5019,7 @@
     ctx.translate(e.x + e.w / 2, e.y + e.h);
     if (e.dir > 0 && e.type !== "beetle") ctx.scale(-1, 1);
     if (e.type === "beetle" && e.dir > 0 && e.state === "patrol") ctx.scale(-1, 1);
-    if (e.hitFlash > 0) ctx.filter = "brightness(2.4)";
+    if (e.hitFlash > 0) img = SpriteBank.whiteOf(img); // OPT-07：白剪影替代 ctx.filter
     const dw = e.w + 10, dh = e.h + 10;
     ctx.drawImage(img, -dw / 2, -dh + 2, dw, dh);
     ctx.restore();
@@ -4978,13 +5043,13 @@
   function drawHero() {
     // Boost / Ice-buff afterimages
     for (const a of hero.afterimages) {
-      const img = SpriteBank.hero.run1 || SpriteBank.hero.idle;
-      if (!img) continue;
+      const raw = SpriteBank.hero.run1 || SpriteBank.hero.idle;
+      if (!raw) continue;
+      const img = SpriteBank.tintOf(raw, "#8fd8ff"); // OPT-07：预着色剪影替代 hue-rotate
       ctx.save();
       ctx.globalAlpha = a.alpha * 0.65;
       ctx.translate(a.x + hero.w / 2, a.y + hero.h);
       ctx.scale(a.dir, 1);
-      ctx.filter = "hue-rotate(175deg) brightness(1.5)";
       ctx.drawImage(img, -HERO_ANCHOR_X, -HERO_ANCHOR_Y, HERO_DRAW_SIZE, HERO_DRAW_SIZE);
       ctx.restore();
     }
@@ -6267,9 +6332,8 @@
 
   function toggleGodMode() {
     godMode = !godMode;
-    // 跳关快捷入口只在"父爱守护"下显示
-    const dbg = document.getElementById("debug-shortcuts");
-    if (dbg) dbg.classList.toggle("hidden", !godMode);
+      // 跳关快捷入口：爸爸守护开启 或 已全作通关（存档持久化）时显示
+      applySaveUI();
     if (godMode) {
       if (hero) {
         hero.hp = hero.maxHp;
@@ -6396,8 +6460,40 @@
   modalOverlays.forEach((o) => overlayObserver.observe(o, { attributes: true, attributeFilter: ["class"] }));
   syncOverlayOpen();
 
+  // ===== OPT-04：重置存档（二级确认，防误触）=====
+  const btnResetSave = document.getElementById("btn-reset-save");
+  if (btnResetSave) {
+    let resetArmed = false;
+    let resetTimer = 0;
+    btnResetSave.onclick = () => {
+      if (!resetArmed) {
+        resetArmed = true;
+        btnResetSave.textContent = "确认清空存档？再点一次";
+        btnResetSave.classList.add("danger");
+        clearTimeout(resetTimer);
+        resetTimer = setTimeout(() => {
+          resetArmed = false;
+          btnResetSave.textContent = "重置存档";
+          btnResetSave.classList.remove("danger");
+        }, 3000);
+        return;
+      }
+      resetArmed = false;
+      clearTimeout(resetTimer);
+      save = { unlockedStage: 1, clearedAll: false, bestRanks: {} };
+      persistSave();
+      godMode = false;
+      applySaveUI();
+      btnResetSave.textContent = "存档已重置";
+      btnResetSave.classList.remove("danger");
+      RetroAudio.playSFX("powerup");
+      setTimeout(() => { btnResetSave.textContent = "重置存档"; }, 1600);
+    };
+  }
+
   // Start with Dimension Cutscene!
   syncViewportGate();
+  applySaveUI(); // OPT-04：全作通关存档 → 自由选关常驻显示
   btnSkipCutscene.classList.remove("hidden");
 
   let lastTs = performance.now();

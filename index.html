@@ -6,6 +6,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="theme-color" content="#0b0a18" />
+  <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" type="image/png" href="assets/hero/hero_portrait.png" />
   <link rel="apple-touch-icon" href="assets/hero/hero_portrait.png" />
   <title>沁沁的游戏世界冒险 · 星夜翠林 / 寒冰遗迹 / 熔核星殿 / 星穹终焉塔</title>
@@ -70,6 +71,7 @@
               <button id="btn-start-boss5" class="pixel-btn">👑 直通真·终章：虚空星皇</button>
             </div>
             <button id="btn-boss-rush" class="pixel-btn danger">⚔ Boss 连战（五首领）</button>
+            <button id="btn-reset-save" class="pixel-btn">重置存档</button>
           </div>
         </div>
         <div class="controls-hint">
@@ -160,5 +162,13 @@
   <script src="js/sprites.js"></script>
   <script src="js/levels.js"></script>
   <script src="js/game.js"></script>
+  <script>
+    // OPT-06 PWA：仅在 https / localhost 下注册离线缓存；file:// 双击运行不注册（保持零依赖离线可用）
+    if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
+      window.addEventListener("load", function () {
+        navigator.serviceWorker.register("sw.js").catch(function () {});
+      });
+    }
+  </script>
 </body>
 </html>
