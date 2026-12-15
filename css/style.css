@@ -584,6 +584,12 @@ body.portrait-deck .logo-sub { font-size: 13px; letter-spacing: 2px; }
 body.portrait-deck .title-spacer { height: clamp(10px, 3vh, 26px); }
 body.portrait-deck .title-actions { gap: 8px; }
 body.portrait-deck .pixel-btn { padding: 9px 14px; font-size: 14px; }
+/* 标题 / 暂停 / 结算弹窗打开时隐藏操作台工具栏：竖屏下弹窗居中会与工具栏重叠（iPad 竖屏会压住标题与对话框） */
+body.portrait-deck.overlay-open #top-tools { display: none; }
+/* 竖屏标题页加一层自上而下的柔暗背景，让对话框跨过「画面 / 操作台」分界也自然、文字更清晰 */
+body.portrait-deck #title-overlay {
+  background: linear-gradient(180deg, rgba(8, 10, 24, 0.05) 0%, rgba(8, 10, 24, 0.24) 42%, rgba(8, 10, 24, 0.86) 100%);
+}
 
 /* ===== 非触屏过窄/过矮窗口：仍保留「请横屏」兜底 ===== */
 /* 竖屏 / 过窄视口：全屏「请横屏」遮罩（由 game.js 按画框实际尺寸切换 body.rotate-gate-on） */

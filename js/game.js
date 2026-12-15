@@ -3910,6 +3910,44 @@
     ctx.restore();
   }
 
+  // 过场字幕自适应排版：按画布实际显示比例换算逻辑字号（各机型 CSS 字号都接近 14~15px，不再竖屏缩成蚂蚁字），
+  // 太长自动折两行，字幕框宽度跟随文字自适应（不再固定 440 导致文字溢出错位/压画面）
+  function layoutCutsceneSubtitle(g, w, h, dispScale) {
+    const msg = "⚡ 次元传送启动 · 正在像素化进入《沁沁的游戏世界冒险》...";
+    const maxTextW = w - 28;
+    let fs = clamp(15, 14 / dispScale, 36);
+    const setFont = () => { g.font = `800 ${fs}px sans-serif`; };
+    setFont();
+    let lines = [msg];
+    // 宽屏（iPad/横屏/桌面）一行放下且两侧松弛；手机竖屏按目标字号一行太满 → 自动折两行，留出舒适边距
+    if (g.measureText(msg).width > maxTextW * 0.88) {
+      // 逐字符找断点，取两行较均衡的方案（优先空格/标点后断开）
+      let best = null;
+      for (let i = 4; i < msg.length - 4; i++) {
+        const a = msg.slice(0, i).trim(), b = msg.slice(i).trim();
+        const wa = g.measureText(a).width, wb = g.measureText(b).width;
+        let score = Math.max(wa, wb);
+        if (msg[i - 1] === " " || msg[i] === " " || "·《".includes(msg[i - 1]) || "·》".includes(msg[i])) score -= 18;
+        if (msg[i] === "《") score -= 26; // 尽量让《书名号》整段留在第二行
+        if (!best || score < best.score) best = { a, b, score };
+      }
+      lines = [best.a, best.b];
+    }
+    const measure = () => Math.max(...lines.map((l) => g.measureText(l).width));
+    let lineW = measure();
+    if (lineW > maxTextW) {
+      fs = Math.max(11, fs * maxTextW / lineW);
+      setFont();
+      lineW = measure();
+    }
+    const padX = Math.max(12, fs * 0.72), padY = Math.max(6, fs * 0.4);
+    const lh = fs * 1.24;
+    const boxW = Math.min(w - 12, lineW + padX * 2);
+    const boxH = padY * 2 + lh * lines.length - fs * 0.14;
+    const bottomGap = clamp(10, 12 / dispScale, 26);
+    return { lines, fs, lh, padX, padY, boxW, boxH, bx: (w - boxW) / 2, by: h - boxH - bottomGap, lineW };
+  }
+
   function renderCutscene() {
     ctx.fillStyle = "#080716";
     ctx.fillRect(0, 0, W, H);
@@ -3940,16 +3978,23 @@
     ctx.fillRect(W / 2 + 76, 0, 14, H);
     ctx.restore();
 
-    // Subtitle pill
-    ctx.fillStyle = "rgba(8, 12, 28, 0.78)";
-    ctx.fillRect(W / 2 - 220, H - 64, 440, 38);
+    // Subtitle pill（自适应宽高 / 字号 / 自动折行）
+    const dispScale = (canvas.clientWidth > 0 ? canvas.clientWidth : W) / W; // 每个逻辑像素对应的 CSS 像素
+    const sub = layoutCutsceneSubtitle(ctx, W, H, dispScale);
+    ctx.save();
+    ctx.fillStyle = "rgba(8, 12, 28, 0.82)";
+    ctx.fillRect(sub.bx, sub.by, sub.boxW, sub.boxH);
     ctx.strokeStyle = "#8ceeff";
     ctx.lineWidth = 2;
-    ctx.strokeRect(W / 2 - 220, H - 64, 440, 38);
+    ctx.strokeRect(sub.bx, sub.by, sub.boxW, sub.boxH);
     ctx.fillStyle = "#e8fbff";
-    ctx.font = "800 16px sans-serif";
+    ctx.font = `800 ${sub.fs}px sans-serif`;
     ctx.textAlign = "center";
-    ctx.fillText("⚡ 次元传送启动 · 正在像素化进入《沁沁的游戏世界冒险》...", W / 2, H - 40);
+    ctx.textBaseline = "middle";
+    sub.lines.forEach((line, i) => {
+      ctx.fillText(line, W / 2, sub.by + sub.padY + sub.lh * (i + 0.5) - sub.fs * 0.05);
+    });
+    ctx.restore();
   }
 
   function renderTitleBackdrop() {
@@ -6337,6 +6382,16 @@
   window.__forceTrio = () => { if (companions.length) trioUlt.charge = 100; }; // headless 自测：直接蓄满羁绊槽
   window.__setBossHp = (n) => { if (boss) boss.hp = n; }; // headless 自测：直接设定 Boss 血量
   window.__setHeroPos = (x, y) => { if (hero) { hero.x = x; hero.y = y; hero.vx = 0; hero.vy = 0; } }; // headless 自测：瞬移主角（测传送门流程）
+  window.__cutsceneSubLayout = () => layoutCutsceneSubtitle(ctx, W, H, (canvas.clientWidth > 0 ? canvas.clientWidth : W) / W); // headless 自测：过场字幕自适应排版结果
+
+  // 竖屏操作台：标题 / 暂停 / 结算弹窗打开时隐藏操作台工具栏，避免压住标题 Logo 与对话框（iPad 竖屏实测会重叠）
+  const modalOverlays = [titleOverlay, pauseOverlay, victoryOverlay];
+  const syncOverlayOpen = () => {
+    document.body.classList.toggle("overlay-open", modalOverlays.some((o) => !o.classList.contains("hidden")));
+  };
+  const overlayObserver = new MutationObserver(syncOverlayOpen);
+  modalOverlays.forEach((o) => overlayObserver.observe(o, { attributes: true, attributeFilter: ["class"] }));
+  syncOverlayOpen();
 
   // Start with Dimension Cutscene!
   syncViewportGate();
