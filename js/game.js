@@ -6070,16 +6070,20 @@
     ctx.imageSmoothingEnabled = false; // 重设画布尺寸会重置 2D 上下文状态，需重新关闭平滑
   }
 
-  // 竖屏 / 过窄过矮视口：整屏弹窗放不下时盖全屏「请横屏」遮罩，并把正在进行的游戏自动暂停
+  // 竖屏触屏（手机 / iPad 竖持）：不强制横屏 —— 画面 16:9 置顶、操作按钮放下方操作台（CSS body.portrait-deck）；
+  // 仅非触屏过窄/过矮窗口、或触屏横屏极端矮屏时，才盖「请横屏」遮罩并自动暂停
   function syncViewportGate() {
     const fr = document.getElementById("screen-frame");
     const gate = document.getElementById("rotate-gate");
     if (!fr || !gate) return;
     resizeStageToViewport();
     const r = fr.getBoundingClientRect();
-    const tooSmall = r.height < 320 || r.width < 440;
+    const portraitDeck = isTouchDevice && r.height > r.width;
+    document.body.classList.toggle("portrait-deck", portraitDeck);
+    const tooSmall = !portraitDeck && (r.height < 320 || r.width < 440);
     // 矮屏（横屏小手机 / 桌面矮窗口）：压缩标题、暂停、结算弹窗，保证按钮都在屏内可点
-    document.body.classList.toggle("short-frame", r.height < 400);
+    document.body.classList.toggle("short-frame", r.height < 400 && !portraitDeck);
+    if (portraitDeck) return; // 竖屏操作台模式不需要横屏遮罩，也不自动暂停
     const wasOn = document.body.classList.contains("rotate-gate-on");
     if (wasOn === tooSmall) return;
     document.body.classList.toggle("rotate-gate-on", tooSmall);
@@ -6323,6 +6327,7 @@
     dashers: boss && boss.dashers ? boss.dashers.length : 0,
     rainCols: boss && boss.rainCols ? boss.rainCols.length : 0,
     gateOn: document.body.classList.contains("rotate-gate-on"),
+    portraitDeck: document.body.classList.contains("portrait-deck"),
     banner: { text: bannerText, sub: bannerSub, timer: +bannerTimer.toFixed(2) },
     view: { w: W, h: H, camX: Math.round(camX) },
     canvasPx: { w: canvas.width, h: canvas.height },

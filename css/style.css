@@ -470,6 +470,122 @@ body.pad-hidden #touch-controls { display: none !important; }
   border-color: rgba(255, 179, 200, 0.9);
 }
 
+/* ===== 竖屏触屏（手机 / iPad 竖持）：不再强制横屏，画面 16:9 置顶 + 下方操作台 ===== */
+body.portrait-deck {
+  --stage-top: env(safe-area-inset-top, 0px);
+  --stage-h: calc(100vw * 9 / 16);
+  --deck-top: calc(var(--stage-top) + var(--stage-h));
+}
+body.portrait-deck #gameCanvas {
+  top: var(--stage-top);
+  height: var(--stage-h);
+  object-fit: fill;
+  box-shadow: 0 2px 0 #3b3168, 0 10px 26px rgba(0, 0, 0, 0.72);
+}
+body.portrait-deck #crt-overlay {
+  top: var(--stage-top);
+  height: var(--stage-h);
+  bottom: auto;
+}
+body.portrait-deck #top-tools {
+  top: calc(var(--deck-top) + 12px);
+  right: auto;
+  left: 50%;
+  transform: translateX(-50%);
+  gap: 10px;
+}
+body.portrait-deck .tool-btn {
+  min-width: 42px;
+  height: 34px;
+  padding: 0 10px;
+  font-size: 14px;
+}
+body.portrait-deck #touch-controls {
+  top: calc(var(--deck-top) + 58px);
+  bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  padding: 0 calc(14px + env(safe-area-inset-right, 0px)) 0 calc(14px + env(safe-area-inset-left, 0px));
+}
+/* 操作台中部淡雅水印 + 操作提示（不拦截点击） */
+body.portrait-deck #touch-controls::before {
+  content: "8-BIT 像素大冒险";
+  position: absolute;
+  left: 50%;
+  top: 30%;
+  transform: translate(-50%, -50%);
+  font-size: clamp(20px, 6vw, 32px);
+  font-weight: 900;
+  letter-spacing: 4px;
+  color: rgba(255, 235, 170, 0.13);
+  white-space: nowrap;
+  pointer-events: none;
+}
+body.portrait-deck #touch-controls::after {
+  content: "按住 ◀ ▶ 移动 · ▲ 跳跃 · ⚔ 挥剑弹反 · ★ 大招";
+  position: absolute;
+  left: 50%;
+  top: calc(30% + clamp(24px, 7vw, 38px));
+  transform: translate(-50%, -50%);
+  font-size: clamp(11px, 3.2vw, 15px);
+  font-weight: 700;
+  letter-spacing: 1px;
+  color: rgba(200, 216, 255, 0.32);
+  white-space: nowrap;
+  pointer-events: none;
+}
+body.portrait-deck .touch-left { gap: clamp(10px, 3vw, 14px); }
+body.portrait-deck .touch-right { gap: clamp(10px, 3vw, 14px); }
+body.portrait-deck .touch-main { gap: clamp(8px, 2.4vw, 12px); align-items: flex-end; }
+body.portrait-deck .touch-assist { gap: clamp(6px, 2vw, 10px); }
+body.portrait-deck .touch-btn {
+  opacity: 0.82;
+  background: rgba(15, 22, 46, 0.72);
+}
+body.portrait-deck .dir-btn {
+  width: clamp(46px, 15.4vw, 68px);
+  height: clamp(46px, 15.4vw, 68px);
+  font-size: clamp(17px, 5vw, 24px);
+}
+body.portrait-deck .atk-btn {
+  width: clamp(52px, 17vw, 70px);
+  height: clamp(52px, 17vw, 70px);
+  font-size: clamp(11px, 3.1vw, 14px);
+  background: rgba(34, 152, 232, 0.72);
+}
+body.portrait-deck .jump-btn {
+  width: clamp(56px, 18.5vw, 78px);
+  height: clamp(56px, 18.5vw, 78px);
+  font-size: clamp(11px, 3.2vw, 14px);
+  background: rgba(242, 160, 28, 0.76);
+}
+body.portrait-deck .skill-btn {
+  width: clamp(44px, 14vw, 60px);
+  height: clamp(44px, 14vw, 60px);
+  font-size: clamp(10px, 2.7vw, 12px);
+  background: rgba(160, 62, 235, 0.74);
+}
+body.portrait-deck .assist-btn {
+  width: clamp(42px, 12.5vw, 54px);
+  height: clamp(42px, 12.5vw, 54px);
+  font-size: clamp(9px, 2.5vw, 11px);
+}
+body.portrait-deck .q-btn { background: rgba(255, 190, 60, 0.72); }
+body.portrait-deck .e-btn { background: rgba(60, 200, 160, 0.72); }
+body.portrait-deck .r-btn { background: rgba(235, 70, 120, 0.76); }
+body.portrait-deck .touch-btn:active, body.portrait-deck .touch-btn.pressed {
+  opacity: 1;
+  background: rgba(64, 180, 255, 0.85);
+}
+body.portrait-deck .logo-main {
+  font-size: clamp(28px, 8vw, 46px);
+  letter-spacing: 2px;
+  white-space: nowrap;
+}
+body.portrait-deck .logo-sub { font-size: 13px; letter-spacing: 2px; }
+body.portrait-deck .title-spacer { height: clamp(10px, 3vh, 26px); }
+body.portrait-deck .title-actions { gap: 8px; }
+body.portrait-deck .pixel-btn { padding: 9px 14px; font-size: 14px; }
+
+/* ===== 非触屏过窄/过矮窗口：仍保留「请横屏」兜底 ===== */
 /* 竖屏 / 过窄视口：全屏「请横屏」遮罩（由 game.js 按画框实际尺寸切换 body.rotate-gate-on） */
 #rotate-gate {
   display: none;
