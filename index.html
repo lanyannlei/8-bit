@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" content="#0b0a18" />
+  <link rel="icon" type="image/png" href="assets/hero/hero_portrait.png" />
+  <link rel="apple-touch-icon" href="assets/hero/hero_portrait.png" />
+  <title>沁沁的游戏世界冒险 · 星夜翠林 / 寒冰遗迹 / 熔核星殿 / 星穹终焉塔</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <div id="arcade-shell">
+    <div id="screen-frame">
+      <canvas id="gameCanvas" width="960" height="540"></canvas>
+      <div id="crt-overlay" class="crt-on"></div>
+
+      <!-- Top-right quick utility bar (always accessible) -->
+      <div id="top-tools">
+        <button id="btn-pad" class="tool-btn active" title="隐藏/显示触控按键 (H)">🎮</button>
+        <button id="btn-boost" class="tool-btn" title="切换疾跑加速 (Shift)">&gt;&gt;</button>
+        <button id="btn-crt" class="tool-btn active" title="切换复古CRT滤镜">CRT</button>
+        <button id="btn-mute" class="tool-btn" title="开关音效音乐 (M)">🔊</button>
+        <button id="btn-pause" class="tool-btn" title="暂停/菜单 (P / Esc)">II</button>
+      </div>
+
+      <!-- Cutscene Skip Button -->
+      <button id="btn-skip-cutscene" class="overlay-pill hidden">跳过穿越 &gt;&gt;</button>
+
+      <!-- 素材静态预载：所有游戏贴图由 <img> 标签加载（发布链路可识别打包），JS 直接复用这些元素 -->
+      <div id="asset-preload" aria-hidden="true" style="display:none">
+        <img id="asset-hero-portrait" src="assets/hero/hero_portrait.png" alt="" />
+        <img id="asset-hero-idle" src="assets/hero/hero_idle.png" alt="" />
+        <img id="asset-hero-run1" src="assets/hero/hero_run_1.png" alt="" />
+        <img id="asset-hero-run2" src="assets/hero/hero_run_2.png" alt="" />
+        <img id="asset-hero-jump" src="assets/hero/hero_jump.png" alt="" />
+        <img id="asset-hero-attack" src="assets/hero/hero_attack.png" alt="" />
+        <img id="asset-hero-hurt" src="assets/hero/hero_hurt.png" alt="" />
+        <img id="asset-hero-victory" src="assets/hero/hero_victory.png" alt="" />
+        <img id="asset-cutscene" src="assets/cutscene.jpg" alt="" />
+        <img id="asset-guardian-strip" src="assets/heroes/guardian/guardian_strip_128px.png" alt="" />
+        <img id="asset-guardian-portrait" src="assets/heroes/guardian/guardian_portrait_512.png" alt="" />
+        <img id="asset-mage-strip" src="assets/heroes/mage/mage_strip_128px.png" alt="" />
+        <img id="asset-mage-portrait" src="assets/heroes/mage/mage_portrait_512.png" alt="" />
+      </div>
+
+      <!-- Title Menu Overlay -->
+      <div id="title-overlay" class="center-overlay hidden">
+        <div class="logo-wrap">
+          <div class="logo-sub">8-BIT 像素大冒险</div>
+          <div class="logo-main">沁沁的游戏世界冒险</div>
+        </div>
+        <div class="title-spacer"></div>
+        <div class="dialog-box">
+          <div class="dialog-tag">玩家 1</div>
+          <div class="dialog-body">
+            <span class="speaker-icon">▶</span>
+            <span id="dialog-text">准备好了吗？闯过星夜翠林、寒冰遗迹、熔核星殿与星穹终焉塔，集齐星核碎片，净化零号星核！</span>
+          </div>
+          <div class="title-actions">
+            <button id="btn-start-l1" class="pixel-btn primary">▶ 按 START 开始冒险</button>
+            <div id="debug-shortcuts" class="hidden">
+              <button id="btn-start-boss" class="pixel-btn danger">🔥 直通首领：熔岩巨怪</button>
+              <button id="btn-start-l2" class="pixel-btn">❄ 直通第二关：寒冰遗迹</button>
+              <button id="btn-start-l3" class="pixel-btn">🌋 直通第三关：熔核星殿</button>
+              <button id="btn-start-l4" class="pixel-btn">🌌 直通第四关：星穹终焉塔</button>
+              <button id="btn-start-l5" class="pixel-btn">🌠 直通第五关：星海原核</button>
+              <button id="btn-start-boss5" class="pixel-btn">👑 直通真·终章：虚空星皇</button>
+            </div>
+            <button id="btn-boss-rush" class="pixel-btn danger">⚔ Boss 连战（五首领）</button>
+          </div>
+        </div>
+        <div class="controls-hint">
+          <span>移动: A/D 或 ←/→</span>
+          <span>跳跃/二段跳: Space/W/K</span>
+          <span>挥剑/弹反: J/Z</span>
+          <span>星光大招: L/X</span>
+          <span>疾跑: Shift</span>
+        </div>
+      </div>
+
+      <!-- Pause Overlay -->
+      <div id="pause-overlay" class="center-overlay modal-backdrop hidden">
+        <div class="modal-card">
+          <h2 class="modal-title">游戏暂停</h2>
+          <div class="guide-grid">
+            <div><b>踩头连跳</b>：踩蘑菇/蝙蝠/甲虫可弹起连击</div>
+            <div><b>踢龟壳清屏</b>：踩缩甲虫再踢飞，一路撞爆小怪</div>
+            <div><b>冰剑弹反</b>：挥剑劈飞毒球和Boss金核火球出 999</div>
+            <div><b>顶问号砖</b>：头顶或挥剑打开，拿极寒剑气强化</div>
+          </div>
+          <div class="modal-btns">
+            <button id="btn-resume" class="pixel-btn primary">继续冒险</button>
+            <button id="btn-restart-stage" class="pixel-btn">重玩本关</button>
+            <button id="btn-goto-boss" class="pixel-btn danger">跳至 Boss 战</button>
+            <button id="btn-back-title" class="pixel-btn">返回主界面</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Stage Clear / Victory Overlay -->
+      <div id="victory-overlay" class="center-overlay modal-backdrop hidden">
+        <div class="modal-card victory-card">
+          <div class="victory-header">
+            <img id="victory-hero-img" src="assets/hero/hero_victory.png" alt="胜利" />
+            <div>
+              <div id="victory-badge" class="rank-badge">S</div>
+              <h2 id="victory-title" class="modal-title">冒险大捷！</h2>
+              <p id="victory-sub" class="modal-sub">熔岩巨怪已被冰蓝星光彻底击碎！</p>
+            </div>
+          </div>
+          <div class="stats-grid">
+            <div class="stat-item"><span>通关用时</span><b id="stat-time">00:00</b></div>
+            <div class="stat-item"><span>收集金币</span><b id="stat-coins">0</b></div>
+            <div class="stat-item"><span>隐藏蓝宝石</span><b id="stat-gems">0 / 3</b></div>
+            <div class="stat-item"><span>击败怪物</span><b id="stat-kills">0</b></div>
+            <div class="stat-item"><span>最高连击</span><b id="stat-combo">x1</b></div>
+            <div class="stat-item"><span>最终得分</span><b id="stat-score">0</b></div>
+          </div>
+          <div class="modal-btns">
+            <button id="btn-next-action" class="pixel-btn primary">再玩一局</button>
+            <button id="btn-victory-title" class="pixel-btn">返回标题</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Mobile / iPad Touch Controls -->
+      <div id="touch-controls" class="hidden">
+        <div class="touch-left">
+          <button class="touch-btn dir-btn" data-key="left">◀</button>
+          <button class="touch-btn dir-btn" data-key="right">▶</button>
+        </div>
+        <div class="touch-right">
+          <div class="touch-assist hidden">
+            <button class="touch-btn assist-btn q-btn" data-key="assistQ">Q盾援</button>
+            <button class="touch-btn assist-btn e-btn" data-key="assistE">E魔援</button>
+            <button class="touch-btn assist-btn r-btn" data-key="trioR">R合体</button>
+          </div>
+          <div class="touch-main">
+            <button class="touch-btn skill-btn" data-key="skill">★大招</button>
+            <button class="touch-btn atk-btn" data-key="attack">⚔挥剑</button>
+            <button class="touch-btn jump-btn" data-key="jump">▲跳跃</button>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- 竖屏 / 过窄视口：全屏「请横屏」遮罩（由 game.js 按画框实际尺寸切换 body.rotate-gate-on） -->
+  <div id="rotate-gate" aria-hidden="true">
+    <div class="rotate-gate-icon">📱</div>
+    <div class="rotate-gate-title">请横屏游玩</div>
+    <div class="rotate-gate-sub">把设备横过来，画面更大、更好操作</div>
+  </div>
+
+  <script src="js/audio.js"></script>
+  <script src="js/sprites.js"></script>
+  <script src="js/levels.js"></script>
+  <script src="js/game.js"></script>
+</body>
+</html>
