@@ -5,6 +5,7 @@
 ## 在线试玩
 
 * **在线版（手机 / iPad / 电脑打开即玩，无需下载安装）**：<https://qinqin-adventure.app.workbuddy.host/?sharecode=XVPXOQSV2O>
+* **GitHub Pages 镜像**：<https://lanyannlei.github.io/8-bit/>
 * **GitHub 仓库**：<https://github.com/lanyannlei/8-bit>
 
 ## 快速运行与部署
