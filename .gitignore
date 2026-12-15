@@ -8,6 +8,10 @@ Desktop.ini
 .workbuddy/
 .wbapp_*.genie
 
+# 素材归档目录（未引用的高清设计稿已移出仓库，归档于仓库外 _archive/，防止误提交）
+_archive/
+archive/
+
 # 本地临时文件
 *.tmp
 *.log

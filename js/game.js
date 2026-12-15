@@ -1073,8 +1073,11 @@
         addFloatText(boss.x, boss.y - 90, "终局：超新星 3 连发蓄力!", "#ff5924", 22, true);
       }
     } else if (boss.kind === "voidemperor") {
-      // 虚空星皇：HP ≤ 31 点（3100）进二阶段护盾；HP ≤ 15 点（1500）进三阶段倒计时
-      if (boss.phase === 1 && boss.hp <= 3100 && boss.hp > 0) {
+      // 虚空星皇：血量按「点」计（1 点 = 100 HP，maxHp 4500 = 45 点）；阈值统一按 maxHp 百分比换算，调总血量时阶段联动不失效
+      // 二阶段 ≤ 31 点（31/45）开 3 层虚空代码护盾；三阶段 ≤ 15 点（15/45）世界重启倒计时；≤ 12 点（12/45）合体必杀触发斩杀彩蛋
+      const veP2 = Math.round(boss.maxHp * 31 / 45);
+      const veP3 = Math.round(boss.maxHp * 15 / 45);
+      if (boss.phase === 1 && boss.hp <= veP2 && boss.hp > 0) {
         boss.phase = 2;
         boss.state = "shield_up";
         boss.timer = 1.3;
@@ -1088,7 +1091,7 @@
         addFloatText(boss.x, boss.y - 100, "二阶段：虚空代码护盾 3 层! 需重锤破盾!", "#c07cff", 21, true);
         pickups.push({ x: 320, y: 120, vx: 0, vy: 40, kind: "potion", life: 16 });
         pickups.push({ x: 620, y: 100, vx: 0, vy: 40, kind: "iceOrb", life: 16 });
-      } else if (boss.phase === 2 && boss.hp <= 1500 && boss.hp > 0) {
+      } else if (boss.phase === 2 && boss.hp <= veP3 && boss.hp > 0) {
         boss.phase = 3;
         boss.state = "countdown";
         boss.timer = 2.2;
@@ -2505,8 +2508,8 @@
         hitstop = Math.max(hitstop, 0.12);
         addShake(16, 0.7);
         if (boss && boss.state !== "defeated") {
-          // 终结斩杀彩蛋：Boss 剩余血量 ≤ 12 点（1200）时发动 → 对波破界慢动作斩杀
-          if (boss.kind === "voidemperor" && boss.hp <= 1200) {
+          // 终结斩杀彩蛋：Boss 剩余血量 ≤ 12 点（maxHp×12/45）时发动 → 对波破界慢动作斩杀
+          if (boss.kind === "voidemperor" && boss.hp <= boss.maxHp * 12 / 45) {
             damageBoss(9999, boss.x, boss.y, true, true);
             addFloatText(hero.x + hero.w / 2, hero.y - 84, "★ 对波破界 · 慢动作斩杀! ★", "#fff2a8", 26, true);
           } else {
