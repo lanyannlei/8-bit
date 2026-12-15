@@ -7,6 +7,7 @@
 * **在线版（手机 / iPad / 电脑打开即玩，无需下载安装）**：<https://qinqin-adventure.app.workbuddy.host/?sharecode=XVPXOQSV2O>
 * **GitHub Pages 镜像**：<https://lanyannlei.github.io/8-bit/>
 * **GitHub 仓库**：<https://github.com/lanyannlei/8-bit>
+* **详细项目说明（架构 / 玩法系统 / 测试 / 部署）**：[docs/项目说明.md](docs/项目说明.md)
 
 ## 快速运行与部署
 
@@ -104,6 +105,7 @@
 ```text
 ├── index.html          # 主入口页面
 ├── css/style.css       # 复古街机画框、CRT滤镜与触控样式
+├── docs/项目说明.md    # 开发文档：架构 / 玩法系统 / 素材音频 / 兼容性 / 测试 / 部署
 ├── js/
 │   ├── audio.js        # 原创 8-bit 芯片音乐与全套复古音效引擎
 │   ├── sprites.js      # 主角贴图加载 + 16-bit 像素小怪/Boss/砖块渲染
