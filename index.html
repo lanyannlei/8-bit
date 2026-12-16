@@ -166,7 +166,16 @@
     // OPT-06 PWA：仅在 https / localhost 下注册离线缓存；file:// 双击运行不注册（保持零依赖离线可用）
     if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
       window.addEventListener("load", function () {
-        navigator.serviceWorker.register("sw.js").catch(function () {});
+        navigator.serviceWorker.register("sw.js").then(function (reg) {
+          // 发现新版本时主动拉取并让新 SW 接管，避免 Cache-First 一直返回旧资源
+          if (reg.update) reg.update().catch(function () {});
+          var refreshing = false;
+          navigator.serviceWorker.addEventListener("controllerchange", function () {
+            if (refreshing) return;
+            refreshing = true;
+            window.location.reload();
+          });
+        }).catch(function () {});
       });
     }
   </script>
