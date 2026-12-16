@@ -379,8 +379,7 @@ html, body {
   color: #fff4b0;
 }
 
-/* Touch Controls（横屏）：街机式左右分组 —— 左方向键 / 右动作键，整体垂直居中，不再贴底 */
-/* Touch Controls：贴角落 + 小尺寸 + 闲置半透明（按下变实），尽量只压在底部地面条上，不挡主角与敌人（横屏保持原样） */
+/* Touch Controls（横屏）：贴角落 + 小尺寸 + 闲置半透明（按下变实），只压在底部地面条上，不挡主角与敌人；竖屏在下方 portrait-deck 规则里另作街机式画面居中 */
 #touch-controls {
   position: absolute;
   left: 0;
