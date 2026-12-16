@@ -10,7 +10,7 @@
   <link rel="icon" type="image/png" href="assets/hero/hero_portrait.png" />
   <link rel="apple-touch-icon" href="assets/hero/hero_portrait.png" />
   <title>沁沁的游戏世界冒险 · 星夜翠林 / 寒冰遗迹 / 熔核星殿 / 星穹终焉塔</title>
-  <link rel="stylesheet" href="css/style.css?v=3.3.3" />
+  <link rel="stylesheet" href="css/style.css?v=3.4.0" />
 </head>
 <body>
   <div id="arcade-shell">
@@ -45,6 +45,8 @@
         <img id="asset-guardian-portrait" src="assets/heroes/guardian/guardian_portrait_512.png" alt="" />
         <img id="asset-mage-strip" src="assets/heroes/mage/mage_strip_128px.png" alt="" />
         <img id="asset-mage-portrait" src="assets/heroes/mage/mage_portrait_512.png" alt="" />
+        <img id="preload-striker-strip" src="assets/heroes/striker/striker_strip_128px.png" alt="" />
+        <img id="preload-striker-portrait" src="assets/heroes/striker/striker_portrait_512.png" alt="" />
       </div>
 
       <!-- Title Menu Overlay -->
@@ -69,8 +71,10 @@
               <button id="btn-start-l4" class="pixel-btn">🌌 直通第四关：星穹终焉塔</button>
               <button id="btn-start-l5" class="pixel-btn">🌠 直通第五关：星海原核</button>
               <button id="btn-start-boss5" class="pixel-btn">👑 直通真·终章：虚空星皇</button>
+              <button id="btn-start-l11" class="pixel-btn sp-btn">⚽ 直通番外：向阳星草坪</button>
             </div>
             <button id="btn-boss-rush" class="pixel-btn danger">⚔ Boss 连战（五首领）</button>
+            <button id="btn-sp-level" class="pixel-btn sp-btn hidden">⚽ 好友番外 · 向阳星草坪</button>
             <button id="btn-reset-save" class="pixel-btn">重置存档</button>
           </div>
         </div>
@@ -107,6 +111,7 @@
         <div class="modal-card victory-card">
           <div class="victory-header">
             <img id="victory-hero-img" src="assets/hero/hero_victory.png" alt="胜利" />
+            <img id="victory-striker-img" src="assets/heroes/striker/striker_portrait_512.png" alt="星萌射手" class="hidden" />
             <div>
               <div id="victory-badge" class="rank-badge">S</div>
               <h2 id="victory-title" class="modal-title">冒险大捷！</h2>
@@ -141,6 +146,7 @@
             <button class="touch-btn assist-btn r-btn" data-key="trioR">R合体</button>
           </div>
           <div class="touch-main">
+            <button id="btn-striker" class="touch-btn s-btn hidden" data-key="strikerF">⚽</button>
             <button class="touch-btn skill-btn" data-key="skill">★大招</button>
             <button class="touch-btn atk-btn" data-key="attack">⚔挥剑</button>
             <button class="touch-btn jump-btn" data-key="jump">▲跳跃</button>
@@ -158,10 +164,12 @@
     <div class="rotate-gate-sub">把设备横过来，画面更大、更好操作</div>
   </div>
 
-  <script src="js/audio.js?v=3.3.3"></script>
-  <script src="js/sprites.js?v=3.3.3"></script>
-  <script src="js/levels.js?v=3.3.3"></script>
-  <script src="js/game.js?v=3.3.3"></script>
+  <script src="js/audio.js?v=3.4.0"></script>
+  <script src="js/sprites.js?v=3.4.0"></script>
+  <script src="js/levels.js?v=3.4.0"></script>
+  <script src="js/striker_module.js?v=3.4.0"></script>
+  <script src="js/level11_data.js?v=3.4.0"></script>
+  <script src="js/game.js?v=3.4.0"></script>
   <script>
     // OPT-06 PWA：仅在 https / localhost 下注册离线缓存；file:// 双击运行不注册（保持零依赖离线可用）
     if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {

@@ -39,18 +39,19 @@
         return {
           unlockedStage: Math.max(1, Math.min(10, d.unlockedStage | 0 || 1)),
           clearedAll: !!d.clearedAll,
-          bestRanks: (d.bestRanks && typeof d.bestRanks === "object") ? d.bestRanks : {}
+          bestRanks: (d.bestRanks && typeof d.bestRanks === "object") ? d.bestRanks : {},
+          strikerUnlocked: !!d.strikerUnlocked // 番外好友章：星萌射手入队（第 11 关通关后常驻）
         };
       }
     } catch (e) {}
-    return { unlockedStage: 1, clearedAll: false, bestRanks: {} };
+    return { unlockedStage: 1, clearedAll: false, bestRanks: {}, strikerUnlocked: false };
   }
   let save = loadSave();
   function persistSave() {
     try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) {}
   }
   const RANK_ORDER = { S: 3, A: 2, B: 1 };
-  const UNLOCK_NEXT = { 2: 3, 4: 5, 6: 7, 8: 9, 10: 10 }; // 首领击败后解锁的下一关（10 = 全作通关）
+  const UNLOCK_NEXT = { 2: 3, 4: 5, 6: 7, 8: 9, 10: 10, 11: 10 }; // 首领击败后解锁的下一关（10 = 全作通关；番外 11 不推进主流程）
   function unlockStage(id) {
     if (!id) return;
     if (id > save.unlockedStage) { save.unlockedStage = id; persistSave(); }
@@ -60,6 +61,7 @@
     const next = UNLOCK_NEXT[id] || id;
     if (next > save.unlockedStage) save.unlockedStage = next;
     if (id === 10) save.clearedAll = true; // 击破虚空星皇 → 自由选关 / Boss 连战 常驻解锁
+    if (id === 11) save.strikerUnlocked = true; // 番外好友章通关 → 星萌射手常驻入队
     const prev = save.bestRanks[id];
     if (!prev || RANK_ORDER[rank] > RANK_ORDER[prev.rank] || (RANK_ORDER[rank] === RANK_ORDER[prev.rank] && gems > (prev.gems | 0))) {
       save.bestRanks[id] = { rank, gems: gems | 0 };
@@ -69,11 +71,16 @@
   function applySaveUI() {
     const dbg = document.getElementById("debug-shortcuts");
     if (dbg) dbg.classList.toggle("hidden", !godMode && !save.clearedAll);
+    // 番外好友章入口：全作通关后出现；解锁后标题页「好友番外」常驻
+    const spBtn = document.getElementById("btn-sp-level");
+    if (spBtn) spBtn.classList.toggle("hidden", !save.clearedAll);
+    const spDirect = document.getElementById("btn-start-l11");
+    if (spDirect) spDirect.classList.toggle("hidden", !save.clearedAll);
   }
 
   // Input State
   const keys = { left: false, right: false, jump: false, attack: false, skill: false, boost: false };
-  const justPressed = { jump: false, attack: false, skill: false, assistQ: false, assistE: false, trioR: false };
+  const justPressed = { jump: false, attack: false, skill: false, assistQ: false, assistE: false, trioR: false, strikerF: false };
   // OPT-09：原生 Gamepad API —— 左摇杆/十字键移动，A/B/X/Y 跳/攻/大招/援护，LB/RB 援护/合体，Start 暂停，0.2 死区防漂移
   const gpHold = { left: false, right: false, jump: false, attack: false, skill: false, assistQ: false, assistE: false, trioR: false, boost: false };
   let gpStartBtn = false;
@@ -148,7 +155,13 @@
   let bossRush = false;   // Boss 连战模式（全通后解锁）
   // ===== 星光伙伴（最终 Boss 战三人小队）=====
   let companions = [];    // 星辉盾卫 + 星织魔导师
-  let trioUlt = { charge: 0, active: false, timer: 0, fGuard: false, fMage: false, fBurst: false }; // 羁绊槽 + 合体必杀
+  let trioUlt = { charge: 0, active: false, timer: 0, fGuard: false, fMage: false, fBurst: false, fStriker: false }; // 羁绊槽 + 合体必杀
+  // ===== 番外好友章：星萌射手（沁沁的好朋友 / 踢球小伙伴）=====
+  let striker = null;               // StarStrikerCompanion 实例（F 键 / ⚽ 呼叫助战）
+  let strikerBoost = { ratio: 1, timer: 0 }; // 向阳星光加油：移速加成
+  let storyDialog = null;           // StoryDialogOverlay 番外剧情对话条（active 时暂停玩法逻辑）
+  let spBossSpawned = false;        // 第 11 关果冻王是否已登场
+  let spSunlight = 0;               // 向阳星草坪日光滤镜余晖（转场淡入用）
   let hitstop = 0;
   let shakeTimer = 0;
   let shakeMag = 0;
@@ -299,6 +312,7 @@
     else if (stageNum === 8) level = GameLevels.buildBoss4Level();
     else if (stageNum === 9) level = GameLevels.buildLevel5();
     else if (stageNum === 10) level = GameLevels.buildBoss5Level();
+    else if (stageNum === 11) level = GameLevels.buildLevel11();
     else level = GameLevels.buildLevel1();
     camX = 0;
     projectiles = [];
@@ -524,19 +538,22 @@
       };
     }
 
-    // ===== 星光伙伴参战：最终 Boss 战（星辉盾卫 + 星织魔导师）=====
+    // ===== 星光伙伴参战：最终 Boss 战 + 番外好友章（星辉盾卫 + 星织魔导师）=====
+    // 番外第11关：剧情设定「盾卫和魔导笑着跟在后面护航」→ 三人小队 + 星萌射手 = 四人组队
     companions = [];
     trioUlt.charge = 0;
     trioUlt.active = false;
     trioUlt.timer = 0;
-    if ((stageNum === 8 || stageNum === 9 || stageNum === 10) && hero) {
+    if ((stageNum === 8 || stageNum === 9 || stageNum === 10 || stageNum === 11) && hero) {
       const feetY = hero.y + hero.h;
       companions = [
         { id: "star_guardian", name: "星辉盾卫", x: hero.x - 90, y: feetY, facing: 1, state: "jump", stateTimer: 1.1, bobPhase: 0, speed: 220, shieldCd: 3.6, smashCd: 4.2, shieldT: 0, assistCd: 0 },
         { id: "star_mage", name: "星织魔导师", x: hero.x + 90, y: feetY, facing: -1, state: "jump", stateTimer: 1.1, bobPhase: 0, speed: 240, healCd: 5.2, shotCd: 1.8, assistCd: 0 }
       ];
-      addFloatText(hero.x - 90, hero.y - 70, "星辉盾卫：前排交给我!", "#ffd24d", 16, true);
-      addFloatText(hero.x + 90, hero.y - 104, "星织魔导师：星力增幅准备完毕!", "#9d7bff", 16, true);
+      if (stageNum !== 11) { // 番外章开场有剧情对话，避免登场提示刷屏干扰
+        addFloatText(hero.x - 90, hero.y - 70, "星辉盾卫：前排交给我!", "#ffd24d", 16, true);
+        addFloatText(hero.x + 90, hero.y - 104, "星织魔导师：星力增幅准备完毕!", "#9d7bff", 16, true);
+      }
     }
 
     scene = "playing";
@@ -551,7 +568,8 @@
       7: "低重力星域 · 相位星砖随节拍显隐! 弹反星弹穿过中继晶石!",
       8: "弹反星弹破防! 观察星环预警 · 冰蓝剑劈真身，终局连携弹反!",
       9: "伙伴全员集结! Q盾卫壁垒 · E魔导治愈 · 攒满羁绊按 R 合体必杀!",
-      10: "三阶段决战! 弹反金色星核球 · Q/E 援护 · 蓄满羁绊按 R 极光破晓斩!"
+      10: "三阶段决战! 弹反金色星核球 · Q/E 援护 · 蓄满羁绊按 R 极光破晓斩!",
+      11: "按 F / 点 ⚽ 呼叫好朋友: 踢出弹跳足球 · 砸晕贪吃星云果冻王!"
     };
     bannerSub = subs[stageNum] || subs[1];
     bannerTimer = 3.2;
@@ -563,6 +581,35 @@
     if (isTouchDevice) touchControls.classList.remove("hidden");
 
     RetroAudio.playBGM((stageNum === 2 || stageNum === 4 || stageNum === 6 || stageNum === 8 || stageNum === 10) ? "boss" : stageNum === 3 ? "ice" : stageNum === 5 ? "lava" : (stageNum === 7 || stageNum === 9) ? "space" : "forest");
+
+    // ===== 番外好友章：星萌射手初始化（第 11 关强制出场；通关番外后全关卡常驻助阵）=====
+    striker = null;
+    strikerBoost = { ratio: 1, timer: 0 };
+    storyDialog = null;
+    spBossSpawned = false;
+    spSunlight = stageNum === 11 ? 1 : 0;
+    const SM = window.StarStrikerModule;
+    const canJoin = stageNum === 11 || save.strikerUnlocked;
+    const strikerBtn = document.getElementById("btn-striker");
+    if (strikerBtn) strikerBtn.classList.toggle("hidden", !canJoin);
+    if (SM && canJoin && hero) {
+      striker = new SM.StarStrikerCompanion({
+        spriteImage: document.getElementById("preload-striker-strip"),
+        portraitImage: document.getElementById("preload-striker-portrait"),
+        layout: "strip6x1",
+        displaySize: 58,
+        x: hero.x - 52,
+        y: hero.y
+      });
+    }
+    if (stageNum === 11 && SM && window.Level11FriendData) {
+      const D = window.Level11FriendData.LEVEL11_DIALOGUES;
+      storyDialog = new SM.StoryDialogOverlay(D.intro, dialogPortraits(), () => {
+        bannerText = "⚽ 帮朋友抢回足球!";
+        bannerSub = D.banners.goalTip;
+        bannerTimer = 3.6;
+      });
+    }
   }
 
   function showTitle() {
@@ -624,6 +671,8 @@
     RetroAudio.playSFX("victory");
     touchControls.classList.add("hidden");
     victoryOverlay.classList.remove("hidden");
+    const strikerImg = document.getElementById("victory-striker-img");
+    if (strikerImg) strikerImg.classList.add("hidden"); // 每次结算先复位，条件满足再亮出四人合影
 
     const { mins, secs, finalScore, rank } = stageSummary(isBossCleared);
     recordClear(level ? level.id : 1, rank, stats.gems); // OPT-04：记录通关/评级/最高蓝宝石，击败 Boss10 常驻解锁连战
@@ -645,6 +694,10 @@
       vSub = `连战通关! 总弹反 ${stats.parries} 次 · 收集星币 ${stats.coins} 枚。`;
       nextLabel = "再战一轮连战";
       nextFn = () => startLevel(2, true);
+      if (striker) {
+        if (strikerImg) strikerImg.classList.remove("hidden");
+        vSub += " ★ 星光冒险团 · 四人连战纪念合影（好友特别客串）";
+      }
     } else if (id === 2) {
       vTitle = "冒险大捷 · 首领击败！";
       vSub = "熔岩巨怪已被星晶冰蓝剑彻底击碎！穿越永冬之门，第二关《寒冰遗迹》开启！";
@@ -665,12 +718,36 @@
       vSub = `零号星核被星光净化！但归途之路尽头，像素主宰·虚空星皇正吞噬星海——真·终章《星海原核·归途之战》开启! 总弹反 ${stats.parries} 次。`;
       nextLabel = "🌠 进入真·终章：星海原核";
       nextFn = () => startLevel(9, true);
-    } else {
+    } else if (id === 10) {
       vTitle = "真·全作通关 · 归途达成!";
       vSub = `虚空星皇被《星穹同心·极光破晓斩》劈开，像素穹顶崩解，归途真结局解锁——你和两位伙伴一起回家了! 总弹反 ${stats.parries} 次 · 收集星币 ${stats.coins} 枚。已解锁：自由选关 · Boss 连战!`;
-      nextLabel = "⚔ Boss 连战（五首领连战）";
-      nextFn = () => { bossRush = true; startLevel(2, true); };
+      // 三人通关合影后的彩蛋：归途星门传来好朋友的踢球声 → 番外好友章入口
+      if (!save.strikerUnlocked) {
+        vSub += " ★ 归途星门外传来熟悉的踢球声——番外《向阳星草坪》开启!";
+        nextLabel = "⚽ 番外：帮好朋友找回足球";
+        nextFn = () => startLevel(11, false);
+      } else {
+        // 带好朋友重通第 10 关：四人纪念合影彩蛋
+        nextLabel = "⚔ Boss 连战（五首领连战）";
+        nextFn = () => { bossRush = true; startLevel(2, true); };
+        if (striker) {
+          const simg = document.getElementById("victory-striker-img");
+          if (simg) simg.classList.remove("hidden");
+          vSub += " ★ 星光冒险团 · 四人通关纪念合影（好友特别客串纪念）";
+        }
+      }
       window.__gameCleared = true;
+    } else if (id === 11) {
+      // 番外好友章通关：星萌射手正式入队
+      vTitle = "★ 好友伙伴解锁：星萌射手！★";
+      vSub = `果冻王爆成漫天彩色像素糖果，足球稳稳落回好朋友怀里！星萌射手（Star-Striker）正式加入星光冒险团——全部关卡与 Boss 连战均可按 F 键（触屏点 ⚽）呼叫好朋友并肩作战!`;
+      nextLabel = "★ 回到标题 · 带她继续冒险";
+      nextFn = () => showTitle();
+    } else {
+      vTitle = "冒险大捷!";
+      vSub = "关卡完成!";
+      nextLabel = "继续冒险";
+      nextFn = () => showTitle();
     }
 
     document.getElementById("victory-title").textContent = vTitle;
@@ -1235,6 +1312,9 @@
     pollGamepad(); // OPT-09：手柄采样放在最顶部，暂停态下也能用 Start 恢复
     if (whiteFlash > 0) whiteFlash = Math.max(0, whiteFlash - dt * 1.8);
 
+    // 番外剧情对话条：对话期间冻结玩法逻辑（点击画面 / 空格推进）
+    if (storyDialog && storyDialog.active) return;
+
     if (scene === "cutscene") {
       cutsceneTimer += dt;
       if (cutsceneTimer > 3.6) {
@@ -1281,6 +1361,7 @@
     updateSpire(dt);
     if (boss) updateBoss(dt);
     updateCompanions(dt); // 星光伙伴（最终 Boss 战三人小队）
+    updateStrikerBridge(dt); // 番外好友：星萌射手（跟随 / 射门 / 加油）
     updateParticlesAndTexts(dt);
 
     // Smooth horizontal camera
@@ -1298,6 +1379,7 @@
     justPressed.assistQ = false;
     justPressed.assistE = false;
     justPressed.trioR = false;
+    justPressed.strikerF = false;
   }
 
   // ===================== ICICLE TRAPS (第二关：寒冰遗迹) =====================
@@ -2530,13 +2612,18 @@
 
   function triggerTrioUltimate() {
     if (!companions.length || trioUlt.active || trioUlt.charge < 100) return;
+    const quad = !!striker; // 星萌射手在场 → 四人合体必杀升级
     trioUlt.active = true;
     trioUlt.timer = 0;
-    trioUlt.fGuard = trioUlt.fMage = trioUlt.fBurst = false;
+    trioUlt.fGuard = trioUlt.fMage = trioUlt.fBurst = trioUlt.fStriker = false;
+    trioUlt.quad = quad;
     companions.forEach((c) => { c.state = "jump"; c.stateTimer = 0.9; });
-    bannerText = "星穹同心 · 极光破晓斩";
-    bannerSub = "星辉盾卫 + 星织魔导师 + 星晶冰蓝剑 三人合体必杀发动!";
-    bannerTimer = 3.2;
+    if (striker) striker.triggerUltimatePose(2.4);
+    bannerText = quad ? "星穹齐心 · 极光流星大满贯" : "星穹同心 · 极光破晓斩";
+    bannerSub = quad
+      ? "星辉盾卫 + 星织魔导师 + 星萌射手 + 星晶冰蓝剑 四人合体必杀发动!"
+      : "星辉盾卫 + 星织魔导师 + 星晶冰蓝剑 三人合体必杀发动!";
+    bannerTimer = quad ? 4.0 : 3.2;
     whiteFlash = Math.max(whiteFlash, 0.5);
     hitstop = Math.max(hitstop, 0.08);
     RetroAudio.playSFX("powerup", 1.3);
@@ -2608,11 +2695,27 @@
         addFloatText(hero.x + hero.w / 2, hero.y - 70, "★ 极光破晓斩! ★", "#fff2a8", 26, true);
         RetroAudio.playSFX("crit", 1.35);
       }
-      if (t >= 3.2) {
+      // 五段 2.9s（四人版）：星萌射手跃起踢出《超级流星点球》追加 +300 真伤（总真伤 1500）+ 4 秒提速护佑
+      if (trioUlt.quad && !trioUlt.fStriker && t >= 2.9 && striker) {
+        trioUlt.fStriker = true;
+        striker.setState("ultimate", 1.4);
+        addShake(10, 0.35);
+        if (boss && boss.state !== "defeated") {
+          damageBoss(300, boss.x + boss.w * 0.3, boss.y + boss.h * 0.35, true, true);
+          addFloatText(boss.x + boss.w * 0.3, boss.y - 40, "⚽ 超级流星点球!", "#ffe066", 22, true);
+        }
+        strikerBoost = { ratio: 1.22, timer: 4 };
+        spawnParticles(hero.x + hero.w / 2, hero.y - 30, "#ffe066", 26, 240);
+        addFloatText(hero.x + hero.w / 2, hero.y - 46, "向阳黄加速护佑 +22%!", "#ffe066", 15, true);
+        RetroAudio.playSFX("kickShell", 1.2);
+      }
+      if (t >= (trioUlt.quad ? 4.0 : 3.2)) {
         trioUlt.active = false;
         trioUlt.charge = 0;
         trioUlt.timer = 0;
         trioUlt.fGuard = trioUlt.fMage = trioUlt.fBurst = false;
+        trioUlt.fStriker = false;
+        trioUlt.quad = false;
       }
       return; // 合体演出期间伙伴不执行常规行动
     }
@@ -2767,6 +2870,114 @@
     }
   }
 
+  // ===================== 番外好友：星萌射手桥接（F 键 / ⚽ 按钮） =====================
+  function dialogPortraits() {
+    return {
+      striker: striker && striker.portraitImage ? striker.portraitImage : null,
+      guardian: SpriteBank.companions && SpriteBank.companions.guardianPortrait ? SpriteBank.companions.guardianPortrait : null,
+      mage: SpriteBank.companions && SpriteBank.companions.magePortrait ? SpriteBank.companions.magePortrait : null,
+      hero: SpriteBank.hero && SpriteBank.hero.portrait ? SpriteBank.hero.portrait : null
+    };
+  }
+
+  function strikerEnv() {
+    const aliveEnemies = enemies.filter((e) => e.hp > 0 && e.state !== "dead");
+    return {
+      hero,
+      groundY: GameLevels.GROUND_Y,
+      targets: boss && boss.state !== "defeated" ? [boss, ...aliveEnemies] : aliveEnemies,
+      goalTargets: (level.switches || []).filter((s) => s.soccer && !s.hit),
+      enemyProjectiles: projectiles.filter((p) => p.owner === "enemy" && p.reflectable && !p.reflected && p.life > 0),
+      onBounce: (x, y) => {
+        spawnParticles(x, y + 8, "#ffe066", 5, 110, 300, 3);
+      },
+      onHitTarget: (t, dmg, sourceType) => {
+        if (t === boss) {
+          damageBoss(dmg, t.x + t.w / 2, t.y + t.h * 0.4, false, false);
+          if (boss.kind === "jellyking" && sourceType === "soccer") {
+            boss.stunTimer = 2.5; // 足球砸中果冻王：彩虹眩晕，头顶足球震歪
+            boss.vy = -210;
+            addFloatText(boss.x + boss.w / 2, boss.y - 60, "⚽ 砸中啦! 眩晕!", "#ffe066", 18, true);
+          }
+        } else {
+          t.hp -= 1; // 弹跳足球清杂兵
+          t.hitFlash = 0.16;
+          addFloatText(t.x + t.w / 2, t.y - 14, "⚽ -1", "#ffe066", 15);
+          if (t.hp <= 0) killEnemy(t, "⚽ 射门!", false);
+          addTrioCharge(8);
+        }
+        RetroAudio.playSFX("enemyHit", 1.1);
+        spawnParticles(t.x + t.w / 2, t.y + t.h * 0.4, "#ffe066", 8, 160);
+      },
+      onReflect: (p) => {
+        addTrioCharge(15);
+        addFloatText(p.x, p.y - 16, "⚽ 足球弹反!", "#ffe066", 16, true);
+        RetroAudio.playSFX("reflect", 1.15);
+      },
+      onGoalTrigger: (g) => {
+        activateSwitch(g, false); // 复用晶石开关链路：点亮球门靶 → 封锁墙开启
+        addFloatText(g.x + g.w / 2, g.y - 20, "⚽ 射门命中! 球门机关开启!", "#ffe066", 17, true);
+      },
+      onSpeedBoost: (ratio, sec) => {
+        strikerBoost = { ratio, timer: sec };
+        bannerText = "向阳星光加油!";
+        bannerSub = `全队移速 +${Math.round((ratio - 1) * 100)}% · 羁绊槽充能!`;
+        bannerTimer = 2.0;
+      },
+      onBondGain: (val) => addTrioCharge(val),
+      onSpawnBonusCoins: (x, y, count) => {
+        for (let i = 0; i < count; i++) {
+          pickups.push({ kind: "coin", x: x + (i - 1) * 26, y: y - i * 12, vy: -160 - i * 30, vx: (Math.random() - 0.5) * 90, life: 6 });
+        }
+      },
+      onSfx: (name) => RetroAudio.playSFX(name === "kickShell" ? "kickShell" : "powerup")
+    };
+  }
+
+  function updateStrikerBridge(dt) {
+    if (strikerBoost.timer > 0) {
+      strikerBoost.timer -= dt;
+      if (strikerBoost.timer <= 0) strikerBoost.ratio = 1;
+    }
+    if (spSunlight > 0) spSunlight = Math.max(0, spSunlight - dt * 0.4);
+    if (!striker || scene !== "playing") return;
+
+    // 第 11 关：果冻王触发式登场（越过 triggerX）
+    if (level.spBoss && !spBossSpawned && !boss && hero.x > level.spBoss.triggerX) {
+      spBossSpawned = true;
+      const bs = level.spBoss.bossSpawn;
+      const SM = window.StarStrikerModule;
+      boss = new SM.JellyKingBoss({
+        x: bs.x, y: bs.y, minX: bs.minX, maxX: bs.maxX,
+        groundY: GameLevels.GROUND_Y, hp: bs.hp
+      });
+      // 适配现有 Boss 通用字段（updateBoss / damageBoss / Cut-in 链路依赖）
+      Object.assign(boss, {
+        kind: "jellyking",
+        name: "番外首领：贪吃星云果冻王",
+        displayHp: bs.hp,
+        state: "fight",
+        timer: 0,
+        phase: 1,
+        hitFlash: 0,
+        shieldLayer: 0,
+        fist: { x: bs.x, y: bs.y, w: 40, h: 40, vulnerable: false, flash: 0 }
+      });
+      whiteFlash = Math.max(whiteFlash, 0.5);
+      addShake(9, 0.3);
+      bannerText = "番外首领登场";
+      bannerSub = "贪吃星云果冻王 — 用足球砸晕它! (⚽ / F 键)";
+      bannerTimer = 3.0;
+      RetroAudio.playSFX("bossRoar", 1.0);
+    }
+
+    // F 键 / ⚽ 触屏：呼叫好朋友射门或加油
+    if (justPressed.strikerF) {
+      striker.triggerAssist(strikerEnv());
+    }
+    striker.update(dt, strikerEnv());
+  }
+
   // ===================== BOSS AI (熔岩巨怪) =====================
   function updateBoss(dt) {
     if (boss.hitFlash > 0) boss.hitFlash -= dt;
@@ -2810,6 +3021,38 @@
     // 像素主宰 · 虚空星皇：独立状态机（三阶段）
     if (boss.kind === "voidemperor") {
       updateVoidEmperor(dt);
+      return;
+    }
+
+    // 番外趣味首领 · 贪吃星云果冻王：足球砸晕机制（module 自带状态机）
+    if (boss.kind === "jellyking") {
+      boss.update(dt, {
+        onSpawnJellyShot: (shot) => {
+          projectiles.push({
+            kind: "jellyshot", owner: "enemy",
+            x: shot.x, y: shot.y, w: 22, h: 22,
+            vx: shot.vx, vy: shot.vy,
+            damage: 140, reflectable: true, reflected: false,
+            life: 3.4
+          });
+          RetroAudio.playSFX("spit", 0.9);
+        }
+      });
+      if (boss.defeated && boss.state !== "defeated") {
+        boss.state = "defeated";
+        boss.timer = 3.2;
+        whiteFlash = Math.max(whiteFlash, 0.8);
+        addShake(12, 0.5);
+        RetroAudio.playSFX("bossRoar", 1.2);
+        // 第三幕入队对话：抢回足球 & 约定下次再玩 → 对话结束再进结算
+        const SM = window.StarStrikerModule;
+        if (SM && window.Level11FriendData) {
+          const D = window.Level11FriendData.LEVEL11_DIALOGUES;
+          storyDialog = new SM.StoryDialogOverlay(D.victory, dialogPortraits(), () => {
+            boss.timer = 1.4;
+          });
+        }
+      }
       return;
     }
 
@@ -3985,13 +4228,20 @@
     } else if (scene === "title") {
       renderTitleBackdrop();
     } else if (level) {
-      renderBackground(level.theme);
+      if (level.meadow) renderMeadowSky(); // 番外《向阳星草坪》专属白昼天空（覆盖默认夜景）
+      else renderBackground(level.theme);
       ctx.save();
       ctx.translate(-Math.round(camX), 0);
       renderWorld();
       ctx.restore();
+      // 番外白昼转场余晖：仅开局短暂淡入，之后天空本身已是明快白昼
+      if (level.meadow && spSunlight > 0) {
+        ctx.fillStyle = `rgba(255, 248, 214, ${spSunlight * 0.18})`;
+        ctx.fillRect(0, 0, W, H);
+      }
       renderHUD();
-      renderTrioCutin(); // 三人合体必杀 Cut-in（屏幕空间）
+      renderTrioCutin(); // 三人/四人合体必杀 Cut-in（屏幕空间）
+      if (storyDialog && storyDialog.active) storyDialog.draw(ctx, W, H); // 番外好友章剧情对话条（最上层）
     }
 
     if (whiteFlash > 0) {
@@ -4221,6 +4471,56 @@
       ctx.closePath();
       ctx.fill();
     }
+  }
+
+  // 番外《向阳星草坪》专属白昼天空：晴空渐变 + 蓬松白云 + 远山 + 暖阳，覆盖默认紫色夜景
+  function renderMeadowSky() {
+    const sky = ctx.createLinearGradient(0, 0, 0, H);
+    sky.addColorStop(0, "#7fd0ff");
+    sky.addColorStop(0.55, "#bfeaff");
+    sky.addColorStop(1, "#eaf8d8");
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, W, H);
+    // 暖阳（右上角，带柔和光晕）
+    const sunX = W * 0.86, sunY = H * 0.16;
+    const glow = ctx.createRadialGradient(sunX, sunY, 8, sunX, sunY, 130);
+    glow.addColorStop(0, "rgba(255,246,180,0.95)");
+    glow.addColorStop(0.35, "rgba(255,232,140,0.45)");
+    glow.addColorStop(1, "rgba(255,232,140,0)");
+    ctx.fillStyle = glow;
+    ctx.fillRect(0, 0, W, H * 0.7);
+    ctx.fillStyle = "#fff6c0";
+    ctx.beginPath(); ctx.arc(sunX, sunY, 30, 0, Math.PI * 2); ctx.fill();
+    // 蓬松白云（随相机缓慢视差移动）
+    const clouds = [
+      { x: 120, y: 90, s: 1.0, p: 0.12 }, { x: 420, y: 60, s: 0.75, p: 0.16 },
+      { x: 700, y: 120, s: 1.15, p: 0.1 }, { x: 980, y: 70, s: 0.85, p: 0.14 },
+      { x: 1300, y: 100, s: 1.0, p: 0.12 }, { x: 1650, y: 65, s: 0.7, p: 0.18 }
+    ];
+    for (const c of clouds) {
+      const cx = ((c.x - camX * c.p) % (W + 260) + (W + 260)) % (W + 260) - 130;
+      const cy = c.y;
+      const s = c.s;
+      ctx.fillStyle = "rgba(255,255,255,0.92)";
+      ctx.beginPath();
+      ctx.arc(cx, cy, 26 * s, 0, Math.PI * 2);
+      ctx.arc(cx + 30 * s, cy - 12 * s, 34 * s, 0, Math.PI * 2);
+      ctx.arc(cx + 66 * s, cy, 24 * s, 0, Math.PI * 2);
+      ctx.arc(cx + 32 * s, cy + 14 * s, 30 * s, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    // 远山剪影（视差）
+    ctx.fillStyle = "rgba(120, 190, 130, 0.55)";
+    ctx.beginPath();
+    ctx.moveTo(0, H);
+    const off = -(camX * 0.25) % 420;
+    for (let i = -1; i < 5; i++) {
+      const bx = off + i * 420;
+      ctx.lineTo(bx, H * 0.78);
+      ctx.lineTo(bx + 210, H * 0.55);
+      ctx.lineTo(bx + 420, H * 0.78);
+    }
+    ctx.lineTo(W, H); ctx.closePath(); ctx.fill();
   }
 
   function renderBackground(theme) {
@@ -4772,7 +5072,8 @@
     // Boss & Boss Hazards
     if (boss) {
       renderBossHazards();
-      if (boss.kind === "warden") SpriteBank.drawFrostWarden(ctx, boss, time);
+      if (boss.kind === "jellyking") boss.draw(ctx, camX); // 番外趣味首领：贪吃星云果冻王（模块自带绘制）
+      else if (boss.kind === "warden") SpriteBank.drawFrostWarden(ctx, boss, time);
       else if (boss.kind === "emberlord") SpriteBank.drawEmberlord(ctx, boss, time);
       else if (boss.kind === "astralweaver") SpriteBank.drawAstralweaver(ctx, boss, time);
       else if (boss.kind === "voidemperor") SpriteBank.drawVoidEmperor(ctx, boss, time);
@@ -4790,6 +5091,8 @@
       if (c.id === "star_guardian") SpriteBank.drawGuardian(ctx, c, time);
       else SpriteBank.drawMage(ctx, c, time);
     }
+    // 番外好友：星萌射手（跟随主角，画在主角之前；自带弹跳足球绘制）
+    if (striker) striker.draw(ctx, camX);
 
     // Hero
     drawHero();
@@ -5150,6 +5453,21 @@
       ctx.arc(-6, 0, pr.h * 0.36, -Math.PI * 0.4, Math.PI * 0.4);
       ctx.arc(-13, 0, pr.h * 0.3, Math.PI * 0.35, -Math.PI * 0.35, true);
       ctx.closePath();
+      ctx.fill();
+    } else if (pr.kind === "jellyshot") {
+      // 贪吃星云果冻王 · 果冻弹（紫果冻圆弹，可被足球顶回 / 挥剑弹反）
+      const cx = pr.x + pr.w / 2, cy = pr.y + pr.h / 2;
+      const wob = Math.sin(time * 14 + pr.life * 9) * 1.6;
+      ctx.fillStyle = pr.reflected ? "#72EFDD" : "#9B5DE5";
+      ctx.strokeStyle = "#24143A";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(cx, cy + wob, pr.w * 0.52, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "rgba(255,255,255,0.75)";
+      ctx.beginPath();
+      ctx.arc(cx - 4, cy + wob - 4, 3.4, 0, Math.PI * 2);
       ctx.fill();
     } else if (pr.kind === "companionBolt") {
       // 星织魔导·新月星轨弹（青紫追踪星晶）
@@ -5938,36 +6256,85 @@
     // Cut-in 特写立绘
     if (!trioUlt.active) return;
     const t = trioUlt.timer;
+    const quad = !!trioUlt.quad && !!striker; // 四人版：星萌射手加入
+    const totalDur = quad ? 4.0 : 3.2;
     ctx.save();
     // 底部斜切色带
     ctx.fillStyle = "rgba(10, 8, 28, 0.55)";
     ctx.fillRect(0, H * 0.28, W, H * 0.44);
 
+    // 四色灯带（四人版专属：冰蓝 / 暖金 / 青紫 / 向阳黄，自上而下扫过）
+    if (quad) {
+      const cols = ["#7cf2ff", "#ffd24d", "#c07cff", "#ffe066"];
+      const beamT = Math.min(1, t / 0.5);
+      for (let i = 0; i < 4; i++) {
+        ctx.globalAlpha = 0.28 * beamT;
+        ctx.fillStyle = cols[i];
+        ctx.fillRect(W * (0.12 + i * 0.2) - 6, H * 0.28, 12, H * 0.44);
+      }
+    }
+
     const slideIn = Math.min(1, t / 0.55);
     const ease = 1 - Math.pow(1 - slideIn, 3);
-    const gxPos = -180 + ease * (W * 0.26 + 180);
-    const mxPos = W + 180 - ease * (W * 0.26 + 180);
-    const fade = t > 3.2 ? Math.max(0, 1 - (t - 3.2) / 0.5) : 1;
+    const gxPos = -180 + ease * (W * (quad ? 0.2 : 0.26) + 180);
+    const mxPos = W + 180 - ease * (W * (quad ? 0.2 : 0.26) + 180);
+    const fade = t > totalDur ? Math.max(0, 1 - (t - totalDur) / 0.5) : 1;
     ctx.globalAlpha = fade;
 
-    SpriteBank.drawCompanionPortrait(ctx, "guardian", gxPos, H / 2 - 6, 150);
-    SpriteBank.drawCompanionPortrait(ctx, "mage", mxPos, H / 2 - 6, 150);
+    // 四人版：射手立绘从下方跃入画面正中（盾卫/魔导分列两侧更靠外）
+    let sxPos = W / 2, syPos = H / 2 - 6;
+    if (quad) {
+      const sEase = 1 - Math.pow(1 - Math.min(1, t / 0.7), 3);
+      sxPos = W / 2;
+      syPos = H / 2 - 6 + (1 - sEase) * (H * 0.5);
+      if (striker.portraitImage && striker.portraitImage.complete && striker.portraitImage.naturalWidth > 0) {
+        ctx.save();
+        ctx.imageSmoothingEnabled = false;
+        const ph = 172, pw = ph;
+        ctx.drawImage(striker.portraitImage, sxPos - pw / 2, syPos - ph + 6, pw, ph);
+        ctx.restore();
+      } else {
+        // 立绘未就绪时降级为星形徽记，避免空白
+        ctx.fillStyle = "#ffe066";
+        ctx.beginPath();
+        ctx.arc(sxPos, syPos - 30, 34, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    SpriteBankSafePortrait("guardian", gxPos, H / 2 - 6, quad ? 132 : 150);
+    SpriteBankSafePortrait("mage", mxPos, H / 2 - 6, quad ? 132 : 150);
 
     // 名牌 + Cut-in 台词
+    ctx.globalAlpha = fade;
     ctx.font = "900 15px sans-serif";
     ctx.textAlign = "center";
     ctx.fillStyle = "#ffd24d";
     ctx.fillText("星辉盾卫", gxPos, H / 2 + 92);
     ctx.fillStyle = "#9d7bff";
     ctx.fillText("星织魔导师", mxPos, H / 2 + 92);
-    if (t < 2.2) {
-      // 阶段台词：盾卫 → 魔导 → 主角
+    if (quad) {
+      ctx.fillStyle = "#ffe066";
+      ctx.fillText("星萌射手（好朋友）", sxPos, H / 2 + 92);
+    }
+    if (t < (quad ? 2.9 : 2.2)) {
       ctx.font = "900 17px sans-serif";
-      const line = t < 0.8
-        ? { txt: "「交给我挡住！」", col: "#ffd24d", x: gxPos }
-        : t < 1.5
-          ? { txt: "「星光满载！」", col: "#c07cff", x: mxPos }
-          : { txt: "「一起回家！」", col: "#7cf2ff", x: W / 2 };
+      let line;
+      if (quad) {
+        // 四人阶段台词：盾卫 → 魔导 → 射手专属 → 主角
+        line = t < 0.8
+          ? { txt: "「交给我挡住！」", col: "#ffd24d", x: gxPos }
+          : t < 1.5
+            ? { txt: "「星光满载！」", col: "#c07cff", x: mxPos }
+            : t < 2.2
+              ? { txt: "「好朋友来助攻！超级星光球！」", col: "#ffe066", x: sxPos }
+              : { txt: "「一起回家！」", col: "#7cf2ff", x: W / 2 };
+      } else {
+        line = t < 0.8
+          ? { txt: "「交给我挡住！」", col: "#ffd24d", x: gxPos }
+          : t < 1.5
+            ? { txt: "「星光满载！」", col: "#c07cff", x: mxPos }
+            : { txt: "「一起回家！」", col: "#7cf2ff", x: W / 2 };
+      }
       ctx.fillStyle = "rgba(20, 14, 40, 0.75)";
       const tw = ctx.measureText(line.txt).width + 26;
       ctx.fillRect(line.x - tw / 2, H / 2 + 100, tw, 30);
@@ -5975,30 +6342,37 @@
       ctx.fillText(line.txt, line.x, H / 2 + 121);
     }
 
-    // 中央必杀名横幅
-    const bannerW = 430;
+    // 中央必杀名横幅（四人版升级为大满贯）
+    const bannerW = quad ? 500 : 430;
     const bannerScale = 0.7 + Math.min(1, t / 0.4) * 0.3;
     ctx.save();
     ctx.translate(W / 2, H / 2 + 8);
     ctx.scale(bannerScale, bannerScale);
-    ctx.fillStyle = "rgba(255, 214, 92, 0.92)";
+    ctx.fillStyle = quad ? "rgba(255, 224, 102, 0.94)" : "rgba(255, 214, 92, 0.92)";
     ctx.fillRect(-bannerW / 2, -34, bannerW, 52);
-    ctx.strokeStyle = "#fff2a8";
+    ctx.strokeStyle = quad ? "#fff6c8" : "#fff2a8";
     ctx.lineWidth = 3;
     ctx.strokeRect(-bannerW / 2, -34, bannerW, 52);
     ctx.fillStyle = "#2b1006";
-    ctx.font = "900 26px sans-serif";
+    ctx.font = `900 ${quad ? 23 : 26}px sans-serif`;
     ctx.textAlign = "center";
-    ctx.fillText("星穹同心 · 极光破晓斩", 0, 2);
+    ctx.fillText(quad ? "星穹齐心 · 极光流星大满贯" : "星穹同心 · 极光破晓斩", 0, 2);
     ctx.restore();
 
-    // 斩击瞬间的极光横扫光效
+    // 斩击瞬间的极光横扫光效（四人版追加暖黄流星条）
     if (t >= 2.5 && t < 2.5 + 0.45) {
       const k = (t - 2.5) / 0.45;
       ctx.fillStyle = `rgba(255, 246, 216, ${Math.sin(k * Math.PI) * 0.75})`;
       ctx.fillRect(0, H / 2 - 42 + k * 12, W, 26);
     }
     ctx.restore();
+
+    // 局部工具：安全绘制伙伴立绘（SpriteBank 缺方法时降级为空，避免整段崩）
+    function SpriteBankSafePortrait(id, x, y, size) {
+      if (SpriteBank && typeof SpriteBank.drawCompanionPortrait === "function") {
+        SpriteBank.drawCompanionPortrait(ctx, id, x, y, size);
+      }
+    }
   }
 
   function renderHUD() {
@@ -6254,6 +6628,14 @@
       startLevel(1, false);
       return;
     }
+    // 番外剧情对话条：对话期间吞掉玩法按键，空格 / 回车 / F 推进
+    if (storyDialog && storyDialog.active && scene === "playing") {
+      if (code === "Space" || code === "Enter" || code === "KeyF") {
+        e.preventDefault();
+        storyDialog.next();
+      }
+      return;
+    }
     if (code === "KeyP" || code === "Escape") {
       if (scene === "playing" || scene === "paused") togglePause();
       return;
@@ -6287,6 +6669,8 @@
     if (code === "KeyQ") justPressed.assistQ = true;
     if (code === "KeyE") justPressed.assistE = true;
     if (code === "KeyR") justPressed.trioR = true;
+    // 番外好友：星萌射手（F 键呼叫射门 / 加油）
+    if (code === "KeyF" && striker) justPressed.strikerF = true;
   });
 
   window.addEventListener("keyup", (e) => {
@@ -6306,8 +6690,8 @@
       ev.preventDefault();
       RetroAudio.unlock();
       btn.classList.add("pressed");
-      // Q/E/R 援护与合体必杀是单发指令，每次点按都触发
-      if (k === "assistQ" || k === "assistE" || k === "trioR") justPressed[k] = true;
+      // Q/E/R 援护与合体必杀是单发指令，每次点按都触发（⚽ 射门同）
+      if (k === "assistQ" || k === "assistE" || k === "trioR" || k === "strikerF") justPressed[k] = true;
       else if (!keys[k] && (k === "jump" || k === "attack" || k === "skill")) justPressed[k] = true;
       keys[k] = true;
     };
@@ -6341,6 +6725,11 @@
   let portraitClicks = 0;
   let portraitClickTime = 0;
   gcEl.addEventListener("click", (e) => {
+    // 番外剧情对话条：点击画面任意处推进（先于其他点击逻辑）
+    if (storyDialog && storyDialog.active && scene === "playing") {
+      storyDialog.next();
+      return;
+    }
     // 画布按 object-fit: contain 全屏显示（16:9 居中，超宽屏左右 / 超高屏上下留边），先把点击点换算回 960x540 逻辑坐标
     const r = gcEl.getBoundingClientRect();
     const scale = Math.min(r.width / W, r.height / H);
@@ -6445,6 +6834,15 @@
   if (btnStartBoss5) btnStartBoss5.onclick = () => { RetroAudio.unlock(); bossRush = false; startLevel(10, false); };
   const btnBossRush = document.getElementById("btn-boss-rush");
   if (btnBossRush) btnBossRush.onclick = () => { RetroAudio.unlock(); bossRush = true; startLevel(2, true); };
+  // 番外好友章入口（全作通关后可见）：直通第 11 关《向阳星草坪》
+  const startSP = () => {
+    if (!save.clearedAll && !save.strikerUnlocked) return; // 未通关主线的兜底拦截
+    RetroAudio.unlock(); bossRush = false; startLevel(11, false);
+  };
+  const btnStartL11 = document.getElementById("btn-start-l11");
+  if (btnStartL11) btnStartL11.onclick = startSP;
+  const btnSpLevel = document.getElementById("btn-sp-level");
+  if (btnSpLevel) btnSpLevel.onclick = startSP;
   document.getElementById("btn-resume").onclick = () => togglePause();
   document.getElementById("btn-restart-stage").onclick = () => startLevel(level ? level.id : 1, false);
   document.getElementById("btn-goto-boss").onclick = () => {
@@ -6473,13 +6871,21 @@
     banner: { text: bannerText, sub: bannerSub, timer: +bannerTimer.toFixed(2) },
     view: { w: W, h: H, camX: Math.round(camX) },
     canvasPx: { w: canvas.width, h: canvas.height },
-    trio: { charge: Math.round(trioUlt.charge), active: trioUlt.active, timer: +trioUlt.timer.toFixed(2) },
+    trio: { charge: Math.round(trioUlt.charge), active: trioUlt.active, timer: +trioUlt.timer.toFixed(2), quad: !!trioUlt.quad },
+    striker: striker ? { x: Math.round(striker.x), y: Math.round(striker.y), state: striker.state, balls: striker.balls.length, kickCd: +(striker.kickCooldown || 0).toFixed(2) } : null,
+    story: storyDialog ? { active: storyDialog.active, index: storyDialog.index, total: storyDialog.lines.length } : null,
+    sp: { bossSpawned: spBossSpawned, sunlight: +spSunlight.toFixed(2), boost: +strikerBoost.ratio.toFixed(2) },
+    save: { ...save },
     stats: { ...stats }
   });
   window.__forceTrio = () => { if (companions.length) trioUlt.charge = 100; }; // headless 自测：直接蓄满羁绊槽
   window.__setBossHp = (n) => { if (boss) boss.hp = n; }; // headless 自测：直接设定 Boss 血量
   window.__setHeroPos = (x, y) => { if (hero) { hero.x = x; hero.y = y; hero.vx = 0; hero.vy = 0; } }; // headless 自测：瞬移主角（测传送门流程）
   window.__cutsceneSubLayout = () => layoutCutsceneSubtitle(ctx, W, H, (canvas.clientWidth > 0 ? canvas.clientWidth : W) / W); // headless 自测：过场字幕自适应排版结果
+  window.__startLevel = (n) => { startLevel(n, false); }; // headless 自测：直达任意关（含番外 11）
+  window.__storyNext = () => { if (storyDialog && storyDialog.active) storyDialog.next(); }; // headless 自测：推进剧情对话
+  window.__strikerAssist = () => { if (striker) justPressed.strikerF = true; }; // headless 自测：呼叫好友助战
+  window.__spawnSPBoss = () => { if (level && level.spBoss && !boss) hero.x = level.spBoss.triggerX + 10; }; // headless 自测：瞬移触发果冻王
   } // END OPT-10
 
   // 竖屏操作台：标题 / 暂停 / 结算弹窗打开时隐藏操作台工具栏，避免压住标题 Logo 与对话框（iPad 竖屏实测会重叠）
@@ -6511,8 +6917,9 @@
       }
       resetArmed = false;
       clearTimeout(resetTimer);
-      save = { unlockedStage: 1, clearedAll: false, bestRanks: {} };
+      save = { unlockedStage: 1, clearedAll: false, bestRanks: {}, strikerUnlocked: false };
       persistSave();
+      if (window.StarStrikerModule) window.StarStrikerModule.UnlockStorage.reset(); // 番外解锁标记一并清除
       godMode = false;
       applySaveUI();
       btnResetSave.textContent = "存档已重置";

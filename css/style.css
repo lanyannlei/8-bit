@@ -262,6 +262,34 @@ html, body {
   box-shadow: 0 4px 0 #5e0d09;
 }
 
+/* 番外好友章：⚽ 向阳黄按钮（触屏射门键 + 标题页/直通入口） */
+.pixel-btn.sp-btn {
+  background: linear-gradient(180deg, #ffe066, #f2a018);
+  border-color: #fff8cf;
+  color: #2a1c02;
+  box-shadow: 0 4px 0 #7a5404;
+}
+.s-btn {
+  width: 48px;
+  height: 48px;
+  font-size: 20px;
+  background: rgba(255, 224, 102, 0.72);
+  border-color: rgba(255, 244, 200, 0.9);
+}
+body.portrait-deck .s-btn {
+  width: clamp(44px, 14vw, 60px);
+  height: clamp(44px, 14vw, 60px);
+  font-size: clamp(18px, 5.4vw, 26px);
+  background: rgba(255, 224, 102, 0.78);
+}
+/* 四人通关纪念合影：星萌射手立绘（结算页头像旁） */
+#victory-striker-img {
+  width: 96px;
+  height: 96px;
+  object-fit: contain;
+  border-radius: 10px;
+}
+
 .controls-hint {
   margin-top: 8px;
   display: flex;

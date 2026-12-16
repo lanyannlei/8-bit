@@ -916,6 +916,102 @@
     };
   }
 
+  // ===================== 番外SP：第 11 关《向阳星草坪》· 好朋友的发光足球 =====================
+  // 白昼草坪 + 彩虹弹簧云画风：射门开墙 → 彩虹塌陷长坡 → 贪吃星云果冻王竞技场（纯欢乐难度）
+  function buildLevel11() {
+    const platforms = [
+      // === Zone 1: 星门草坪 · 追球段 (0 - 920) ===
+      { x: 0, y: GROUND_Y, w: 920, h: 120 },
+      { x: 380, y: 340, w: 150, h: 24 },
+      // === Zone 2: 球门机关墙后的草坪 (960 - 1540) ===
+      { x: 960, y: GROUND_Y, w: 580, h: 120 },
+      { x: 1160, y: 336, w: 130, h: 22 },
+      // === Zone 3: 彩虹加速长坡（塌陷砖桥，配合向阳星光加油冲刺） (1540 - 1900) ===
+      // === Zone 4: 果冻王竞技场（无坠坑纯欢乐场） (1900 - 2400) ===
+      { x: 1900, y: GROUND_Y, w: 500, h: 120 },
+      { x: 2040, y: 330, w: 120, h: 24 },
+      { x: 2300, y: 330, w: 100, h: 24 }
+    ];
+
+    const movingPlatforms = [];
+
+    const blocks = [
+      { x: 250, y: 332, w: 38, h: 38, kind: "q", reward: "potion" },
+      // 彩虹塌陷砖桥（向阳星光加油 +18% 移速可轻松冲过）
+      { x: 1560, y: 386, w: 42, h: 22, kind: "crumble" },
+      { x: 1622, y: 372, w: 42, h: 22, kind: "crumble" },
+      { x: 1684, y: 358, w: 42, h: 22, kind: "crumble" },
+      { x: 1746, y: 344, w: 42, h: 22, kind: "crumble" },
+      { x: 1808, y: 330, w: 42, h: 22, kind: "crumble" }
+    ];
+
+    const bouncePads = [
+      { x: 480, y: GROUND_Y - 34, w: 54, h: 34, power: -700 },  // 弹上高台看球门靶
+      { x: 1980, y: GROUND_Y - 34, w: 54, h: 34, power: -660 }  // 竞技场侧翼跳板
+    ];
+
+    const chests = [
+      { x: 1440, y: GROUND_Y - 36, w: 42, h: 36, opened: false, reward: "gem" }
+    ];
+
+    // 球门机关：像素球门靶（soccer: true → 星萌射手弹跳足球命中开门；近战/20s 保底也可开，防卡关）
+    const switches = [
+      { x: 760, y: 296, w: 42, h: 42, gate: 0, soccer: true }
+    ];
+    const gates = [
+      { x: 936, y: GROUND_Y - 148, w: 34, h: 148 } // 球门机关墙（挡住去路）
+    ];
+
+    const checkpoints = [
+      { x: 985, y: GROUND_Y, lit: false, label: "向阳营地", bondPrecharge: true }
+    ];
+
+    // 低危杂兵：蝙蝠巡逻 + 赤炎浮灵（演示足球半空顶回火球弹幕）
+    const enemies = [
+      { type: "bat",      x: 620, y: 250, minX: 540, maxX: 880 },
+      { type: "bat",      x: 1230, y: 240, minX: 1130, maxX: 1460 },
+      { type: "firewisp", x: 1330, y: 286, minX: 1240, maxX: 1500 },
+      { type: "firewisp", x: 1740, y: 250, minX: 1600, maxX: 1880 }
+    ];
+
+    const collectibles = [
+      ...makeCoinRow(150, 405, 4, 34),
+      ...makeCoinArc(455, 265, 5, 62, 26),
+      // 彩虹长坡上空的幸运金币（加油冲刺时可顺路收）
+      ...makeCoinRow(1568, 330, 4, 46),
+      { x: 2100, y: 276, kind: "gem" }, // Gem：竞技场高台
+      ...makeCoinRow(2210, 405, 4, 36)
+    ];
+
+    const trees = [90, 310, 560, 700, 1010, 1250, 1620, 1970, 2260];
+
+    return {
+      id: 11,
+      name: "番外SP：向阳星草坪 · 好朋友的发光足球",
+      theme: "forest",
+      meadow: true, // 白昼草坪日光滤镜（渲染层叠加暖阳色调）
+      width: 2400,
+      height: 540,
+      spawn: { x: 76, y: GROUND_Y - 72 },
+      // 无 portal：本关内置果冻王 Boss（触发式），通关即番外结算
+      platforms,
+      movingPlatforms,
+      blocks,
+      bouncePads,
+      chests,
+      checkpoints,
+      switches,
+      gates,
+      enemies,
+      collectibles,
+      trees,
+      spBoss: {
+        triggerX: 1950, // 越过此线 → 贪吃星云果冻王登场
+        bossSpawn: { x: 2140, y: 330, minX: 1900, maxX: 2350, hp: 1600 }
+      }
+    };
+  }
+
   global.GameLevels = {
     GROUND_Y,
     buildLevel1,
@@ -927,6 +1023,7 @@
     buildLevel4,
     buildBoss4Level,
     buildLevel5,
-    buildBoss5Level
+    buildBoss5Level,
+    buildLevel11
   };
 })(window);

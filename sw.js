@@ -1,7 +1,7 @@
 /* 《沁沁的游戏世界冒险》Service Worker —— OPT-06（v3.2.0）
  * Cache-First 静态缓存：弱网 / 飞行模式下主屏幕 PWA 可完整离线游玩
  * 发版时必须递增 CACHE_VERSION（见项目说明「发布前 Checklist」） */
-const CACHE_VERSION = "eightbit-cache-v3.3.3";
+const CACHE_VERSION = "eightbit-cache-v3.4.0";
 // css/js 引用带版本参数（index.html 同步写死 ?v=），URL 变化破除微信等不支持 SW 的内置浏览器 HTTP 缓存
 const V = "?v=" + CACHE_VERSION.replace("eightbit-cache-", "");
 const PRECACHE = [
@@ -12,6 +12,8 @@ const PRECACHE = [
   "js/audio.js" + V,
   "js/sprites.js" + V,
   "js/levels.js" + V,
+  "js/striker_module.js" + V,
+  "js/level11_data.js" + V,
   "js/game.js" + V,
   "assets/cutscene.jpg",
   "assets/hero/hero_portrait.png",
@@ -27,6 +29,8 @@ const PRECACHE = [
   "assets/heroes/guardian/guardian_portrait_512.png",
   "assets/heroes/mage/mage_strip_128px.png",
   "assets/heroes/mage/mage_portrait_512.png",
+  "assets/heroes/striker/striker_strip_128px.png",
+  "assets/heroes/striker/striker_portrait_512.png",
   "assets/icons/icon-192.png",
   "assets/icons/icon-512.png"
 ];
