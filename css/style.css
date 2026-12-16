@@ -380,17 +380,16 @@ html, body {
 }
 
 /* Touch Controls（横屏）：街机式左右分组 —— 左方向键 / 右动作键，整体垂直居中，不再贴底 */
+/* Touch Controls：贴角落 + 小尺寸 + 闲置半透明（按下变实），尽量只压在底部地面条上，不挡主角与敌人（横屏保持原样） */
 #touch-controls {
   position: absolute;
   left: 0;
   right: 0;
-  top: 50%;
-  bottom: auto;
-  transform: translateY(-50%);
-  padding: 0 calc(16px + env(safe-area-inset-right, 0px)) 0 calc(16px + env(safe-area-inset-left, 0px));
+  bottom: calc(6px + env(safe-area-inset-bottom, 0px));
+  padding: 0 calc(10px + env(safe-area-inset-right, 0px)) 0 calc(10px + env(safe-area-inset-left, 0px));
   display: flex;
   justify-content: space-between;
-  align-items: center;
+  align-items: flex-end;
   pointer-events: none;
   z-index: 18;
 }
@@ -503,12 +502,16 @@ body.portrait-deck .tool-btn {
   font-size: 14px;
 }
 body.portrait-deck #touch-controls {
-  top: calc(var(--deck-top) + 58px);
-  bottom: calc(16px + env(safe-area-inset-bottom, 0px));
-  transform: none; /* 覆盖横屏的垂直居中，竖屏操作台仍按 deck 顶部定位 */
-  align-items: flex-end; /* 竖屏保持原来的底对齐分组 */
+  /* 街机式：按键叠在游戏画面垂直中点，左右分列（与横屏一致） */
+  top: calc(var(--stage-top) + var(--stage-h) / 2);
+  bottom: auto;
+  transform: translateY(-50%);
+  align-items: center;
   padding: 0 calc(14px + env(safe-area-inset-right, 0px)) 0 calc(14px + env(safe-area-inset-left, 0px));
 }
+/* 街机式画面居中按键后，操作台水印/提示已不适用，隐藏避免与画面按键重叠 */
+body.portrait-deck #touch-controls::before,
+body.portrait-deck #touch-controls::after { display: none; }
 /* 操作台中部淡雅水印 + 操作提示（不拦截点击） */
 body.portrait-deck #touch-controls::before {
   content: "8-BIT 像素大冒险";
