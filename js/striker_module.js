@@ -250,7 +250,9 @@
       this.kickCooldown = 2.4;
       this.setState('attack', 0.55);
       if (env && env.hero) {
-        this.facing = env.hero.facing || 1;
+        // 主引擎用 hero.dir 表示朝向（+1 右 / -1 左）；facing 仅作外部兼容别名
+        const h = env.hero;
+        this.facing = (typeof h.dir === 'number' ? h.dir : (h.facing || 1)) || 1;
       }
       const ball = new StarSoccerProjectile({
         x: this.x + this.facing * 20,
@@ -292,24 +294,28 @@
         if (this.stateTimer <= 0) this.state = 'idle';
       }
 
-      // 跟随沁沁（跟在身后偏内侧 52px，不挡视野）
+      // 跟随沁沁：站到主角身后 52px，脚底与主角同一地面
+      // 注意：主引擎的朝向字段是 hero.dir（+1 右 / -1 左），不存在 hero.facing
       const hero = env && env.hero;
       if (hero && this.state !== 'skill' && this.state !== 'attack' && this.state !== 'ultimate') {
-        const targetX = hero.x - (hero.facing || 1) * 52;
-        const targetY = hero.y;
+        const face = (typeof hero.dir === 'number' ? hero.dir : (hero.facing || 1)) || 1;
+        const heroCX = hero.x + (hero.w || 36) * 0.5;
+        const targetX = heroCX - face * 52;
+        const targetY = hero.y + (hero.h || 64); // hero.y 是顶部；射手 y 是脚底
         const dx = targetX - this.x;
         const dy = targetY - this.y;
-        const speed = 260;
+        // 主角疾跑上限 345；近距离保持普通速度，远距离（传送/跳跃）快速追回
+        const speed = Math.abs(dx) > 240 ? 760 : 400;
 
         if (Math.abs(dx) > 6) {
           this.x += Math.sign(dx) * Math.min(Math.abs(dx), speed * dt);
           this.facing = dx >= 0 ? 1 : -1;
-          this.state = Math.abs(dy) > 22 ? 'jump' : 'run';
+          this.state = Math.abs(dy) > 24 ? 'jump' : 'run';
         } else {
-          this.facing = hero.facing || this.facing;
-          this.state = Math.abs(dy) > 22 ? 'jump' : 'idle';
+          this.facing = face;
+          this.state = Math.abs(dy) > 24 ? 'jump' : 'idle';
         }
-        this.y += dy * Math.min(1, dt * 8.5);
+        this.y += dy * Math.min(1, dt * 10);
       }
 
       for (let i = this.balls.length - 1; i >= 0; i--) {

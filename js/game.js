@@ -101,8 +101,8 @@
       portraitImage: document.getElementById("preload-striker-portrait"),
       layout: "strip6x1",
       displaySize: 58,
-      x: hero.x - 52,
-      y: hero.y
+      x: hero.x + hero.w * 0.5 - (hero.dir || 1) * 52,
+      y: hero.y + hero.h // 射手 y 是脚底，必须对齐主角脚底而不是顶部
     });
   }
   function syncStrikerPresence() {
@@ -6919,7 +6919,7 @@
     view: { w: W, h: H, camX: Math.round(camX) },
     canvasPx: { w: canvas.width, h: canvas.height },
     trio: { charge: Math.round(trioUlt.charge), active: trioUlt.active, timer: +trioUlt.timer.toFixed(2), quad: !!trioUlt.quad },
-    striker: striker ? { x: Math.round(striker.x), y: Math.round(striker.y), state: striker.state, balls: striker.balls.length, kickCd: +(striker.kickCooldown || 0).toFixed(2) } : null,
+    striker: striker ? { x: Math.round(striker.x), y: Math.round(striker.y), state: striker.state, balls: striker.balls.length, ballVx: striker.balls.map((b) => Math.round(b.vx)), kickCd: +(striker.kickCooldown || 0).toFixed(2) } : null,
     story: storyDialog ? { active: storyDialog.active, index: storyDialog.index, total: storyDialog.lines.length } : null,
     sp: { bossSpawned: spBossSpawned, sunlight: +spSunlight.toFixed(2), boost: +strikerBoost.ratio.toFixed(2) },
     save: { ...save },
