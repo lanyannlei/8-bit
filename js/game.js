@@ -1,5 +1,7 @@
-// 《沁沁的游戏世界冒险》v2.1 核心引擎（A路线：超级马里奥 / 冒险岛 轻快街机爽玩版）
+// 《沁沁的游戏世界冒险》v3.3.0 核心引擎（A路线：超级马里奥 / 冒险岛 轻快街机爽玩版）
 (function () {
+  // OPT-10：调试钩子仅在 ?debug=1 或 localhost 下激活，线上正式链接默认关闭
+  const DEBUG_MODE = /[?&]debug=1/.test(location.search) || location.hostname === "localhost";
   const canvas = document.getElementById("gameCanvas");
   const ctx = canvas.getContext("2d");
   ctx.imageSmoothingEnabled = false;
@@ -71,7 +73,33 @@
 
   // Input State
   const keys = { left: false, right: false, jump: false, attack: false, skill: false, boost: false };
-  const justPressed = { jump: false, attack: false, skill: false };
+  const justPressed = { jump: false, attack: false, skill: false, assistQ: false, assistE: false, trioR: false };
+  // OPT-09：原生 Gamepad API —— 左摇杆/十字键移动，A/B/X/Y 跳/攻/大招/援护，LB/RB 援护/合体，Start 暂停，0.2 死区防漂移
+  const gpHold = { left: false, right: false, jump: false, attack: false, skill: false, assistQ: false, assistE: false, trioR: false, boost: false };
+  let gpStartBtn = false;
+  function pollGamepad() {
+    if (!navigator.getGamepads) return;
+    const pads = navigator.getGamepads();
+    for (const gp of pads) {
+      if (!gp || !gp.connected) continue;
+      const dz = 0.2;
+      const ax = gp.axes[0] || 0;
+      const pressed = (i) => !!(gp.buttons[i] && gp.buttons[i].pressed);
+      gpHold.left = pressed(14) || ax < -dz;
+      gpHold.right = pressed(15) || ax > dz;
+      const map = [[0, "jump"], [1, "attack"], [2, "skill"], [3, "assistQ"], [4, "assistE"], [5, "trioR"]];
+      for (const [i, key] of map) {
+        const p = pressed(i);
+        if (p && !gpHold[key]) justPressed[key] = true; // 上升沿触发单发指令
+        gpHold[key] = p;
+      }
+      gpHold.boost = pressed(10) || pressed(7);
+      const st = pressed(9);
+      if (st && !gpStartBtn && (scene === "playing" || scene === "paused")) togglePause();
+      gpStartBtn = st;
+      break; // 只取第一个已连接手柄
+    }
+  }
   let boostToggle = false;
   // OPT-05：触控判定以主指针（pointer: coarse）为准，避免 Windows 触控本 / 精确触控板误弹虚拟按键；
   // 非粗指针设备默认隐藏，捕获到真实 touchstart 且用户未手动关闭（eightbit_pad_hidden !== "1"）时再唤出；手动切换记忆优先
@@ -1204,6 +1232,7 @@
   // ===================== UPDATE LOOP =====================
   function update(dt) {
     time += dt;
+    pollGamepad(); // OPT-09：手柄采样放在最顶部，暂停态下也能用 Start 恢复
     if (whiteFlash > 0) whiteFlash = Math.max(0, whiteFlash - dt * 1.8);
 
     if (scene === "cutscene") {
@@ -1591,14 +1620,14 @@
       hero.mp = Math.min(hero.maxMp, hero.mp + dt * 2.8);
     }
 
-    const boosting = boostToggle || keys.boost;
+    const boosting = boostToggle || keys.boost || gpHold.boost;
     const maxSpeed = boosting ? 345 : 265;
     const accel = hero.grounded ? (hero.onIce ? 1150 : 2100) : 1450;
 
     if (hero.hurtTimer <= 0) {
       let move = 0;
-      if (keys.left) move -= 1;
-      if (keys.right) move += 1;
+      if (keys.left || gpHold.left) move -= 1;
+      if (keys.right || gpHold.right) move += 1;
       if (move !== 0) {
         hero.dir = move;
         hero.vx += move * accel * dt;
@@ -6427,7 +6456,8 @@
   document.getElementById("btn-back-title").onclick = () => showTitle();
   document.getElementById("btn-victory-title").onclick = () => showTitle();
 
-  // 调试快照（headless 自测用，不影响玩法）
+  // OPT-10：调试钩子仅在 ?debug=1 / localhost 下暴露，线上正式链接默认关闭
+  if (DEBUG_MODE) {
   window.__gameDebug = () => ({
     scene, godMode,
     level: level ? { id: level.id, theme: level.theme } : null,
@@ -6450,6 +6480,7 @@
   window.__setBossHp = (n) => { if (boss) boss.hp = n; }; // headless 自测：直接设定 Boss 血量
   window.__setHeroPos = (x, y) => { if (hero) { hero.x = x; hero.y = y; hero.vx = 0; hero.vy = 0; } }; // headless 自测：瞬移主角（测传送门流程）
   window.__cutsceneSubLayout = () => layoutCutsceneSubtitle(ctx, W, H, (canvas.clientWidth > 0 ? canvas.clientWidth : W) / W); // headless 自测：过场字幕自适应排版结果
+  } // END OPT-10
 
   // 竖屏操作台：标题 / 暂停 / 结算弹窗打开时隐藏操作台工具栏，避免压住标题 Logo 与对话框（iPad 竖屏实测会重叠）
   const modalOverlays = [titleOverlay, pauseOverlay, victoryOverlay];

@@ -4,9 +4,38 @@
     constructor() {
       this.ctx = null;
       this.muted = false;
-      this.bgmTimer = null;
+      this.bgmTimer = null;      // OPT-08：lookahead 调度器（25ms 扫描）
       this.bgmTrack = null;
       this.bgmStep = 0;
+      this._nextNoteTime = 0;    // 下一颗音符的精确 AudioContext 时间
+      this._trackData = null;    // { lead, bass, stepMs, isBoss }
+      this.master = null;        // SFX / BGM 汇总线
+      this.duckFilter = null;    // 暂停低通闷音（OPT-08）
+      this.duckGain = null;
+    }
+
+    // 汇总总线：master → 低通 → 增益 → destination（OPT-08）
+    _bus() {
+      if (!this.duckFilter) {
+        this.duckFilter = this.ctx.createBiquadFilter();
+        this.duckFilter.type = "lowpass";
+        this.duckFilter.frequency.value = 20000;
+        this.duckGain = this.ctx.createGain();
+        this.duckGain.gain.value = 1;
+        this.master = this.ctx.createGain();
+        this.master.connect(this.duckFilter);
+        this.duckFilter.connect(this.duckGain);
+        this.duckGain.connect(this.ctx.destination);
+      }
+      return this.master;
+    }
+
+    // OPT-08：暂停时平滑过渡到「低通闷音 + 低增益」，恢复时切回全频段（无爆音）
+    setDuck(on) {
+      if (!this.ctx || !this.duckFilter) return;
+      const t = this.ctx.currentTime;
+      this.duckFilter.frequency.setTargetAtTime(on ? 600 : 20000, t, 0.08);
+      this.duckGain.gain.setTargetAtTime(on ? 0.35 : 1, t, 0.08);
     }
 
     unlock() {
@@ -14,6 +43,7 @@
         const AC = window.AudioContext || window.webkitAudioContext;
         if (!AC) return;
         this.ctx = new AC();
+        this._bus();
       }
       // 不只看 suspended：iOS 来电 / Siri / 切后台后 AudioContext 会变成 "interrupted"，同样需要 resume 才能恢复出声
       if (this.ctx.state !== "running" && typeof this.ctx.resume === "function") {
@@ -46,7 +76,7 @@
       gain.gain.linearRampToValueAtTime(vol, now + 0.008);
       gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
       osc.connect(gain);
-      gain.connect(this.ctx.destination);
+      gain.connect(this._bus());
       osc.start(now);
       osc.stop(now + dur + 0.015);
     }
@@ -68,7 +98,7 @@
       gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
       src.connect(filter);
       filter.connect(gain);
-      gain.connect(this.ctx.destination);
+      gain.connect(this._bus());
       src.start(now);
       src.stop(now + dur + 0.01);
     }
@@ -204,6 +234,25 @@
       if (!keepTrackName) this.bgmTrack = null;
     }
 
+    // OPT-08：lookahead 调度——25ms 扫描一次，把未来 100ms 内的音符按 AudioContext 时间精确排程，
+    // 主线程掉帧时节拍依然稳定（不再 setInterval 直接触发音符）
+    _schedule() {
+      if (this.muted || !this.ctx || this.ctx.state !== "running" || !this._trackData) return;
+      const { lead, bass, stepSec, isBoss } = this._trackData;
+      while (this._nextNoteTime < this.ctx.currentTime + 0.12) {
+        const delay = Math.max(0, this._nextNoteTime - this.ctx.currentTime);
+        const idx = this.bgmStep % lead.length;
+        const nL = lead[idx];
+        const nB = bass[idx];
+        if (nL > 0) this._tone(nL, stepSec * 0.85, "square", isBoss ? 0.042 : 0.036, delay);
+        if (nB > 0) this._tone(nB, stepSec * 0.9, "triangle", isBoss ? 0.065 : 0.052, delay);
+        if (idx % 4 === 2) this._noise(0.03, 0.018, delay, 4200);
+        if (isBoss && idx % 4 === 0) this._tone(78, 0.06, "sine", 0.06, delay, 38);
+        this._nextNoteTime += stepSec;
+        this.bgmStep++;
+      }
+    }
+
     playBGM(track) {
       this.bgmTrack = track;
       if (this.muted) return;
@@ -287,17 +336,13 @@
       const bass = isBoss ? bossBass : isIce ? iceBass : isLava ? lavaBass : isSpace ? spaceBass : forestBass;
       const stepMs = isBoss ? 135 : isIce ? 170 : isLava ? 138 : isSpace ? 190 : 155;
 
-      this.bgmTimer = setInterval(() => {
-        if (this.muted || !this.ctx || this.ctx.state !== "running") return;
-        const idx = this.bgmStep % lead.length;
-        const nL = lead[idx];
-        const nB = bass[idx];
-        if (nL > 0) this._tone(nL, stepMs / 1000 * 0.85, "square", isBoss ? 0.042 : 0.036);
-        if (nB > 0) this._tone(nB, stepMs / 1000 * 0.9, "triangle", isBoss ? 0.065 : 0.052);
-        if (idx % 4 === 2) this._noise(0.03, 0.018, 0, 4200);
-        if (isBoss && idx % 4 === 0) this._tone(78, 0.06, "sine", 0.06, 0, 38);
-        this.bgmStep++;
-      }, stepMs);
+      // OPT-08：lookahead 精确排程
+      this._trackData = { lead, bass, stepSec: stepMs / 1000, isBoss };
+      this.bgmStep = 0;
+      this._nextNoteTime = this.ctx.currentTime + 0.06;
+      if (this.bgmTimer) clearInterval(this.bgmTimer);
+      this.bgmTimer = setInterval(() => this._schedule(), 25);
+      this._schedule();
     }
   }
 

@@ -711,8 +711,29 @@
       this.totalToLoad = 13;
       this.ready = false;
 
-      // Bake procedural crisp 16-bit pixel matrices immediately
-      this.enemies = {
+      // OPT-10：精灵矩阵按需烘焙——首帧只生成主角图片与即时绘制件，小怪/物品矩阵推迟到首次访问或空闲时段
+      this._enemyBank = null;
+      this._itemsBank = null;
+
+      this._loadImages();
+
+      // 标题页空闲时预热，游玩中零等待（requestIdleCallback 兜底 setTimeout）
+      const warmBanks = () => { try { void this.enemies; void this.items; } catch (e) {} };
+      if (window.requestIdleCallback) window.requestIdleCallback(warmBanks, { timeout: 4000 });
+      else setTimeout(warmBanks, 1500);
+    }
+
+    get enemies() {
+      if (!this._enemyBank) this._enemyBank = this._bakeEnemies();
+      return this._enemyBank;
+    }
+    get items() {
+      if (!this._itemsBank) this._itemsBank = this._bakeItems();
+      return this._itemsBank;
+    }
+
+    _bakeEnemies() {
+      return {
         mushroom: [
           bakeMatrix(MUSH_F1, PAL_MUSH, 2),
           bakeMatrix(MUSH_F2, PAL_MUSH, 2),
@@ -765,16 +786,16 @@
           bakeMatrix(SHIELDGOLEM_BLOCK, PAL_SHIELD, 2)
         ]
       };
+    }
 
-      this.items = {
+    _bakeItems() {
+      return {
         gem: bakeMatrix(GEM_M, PAL_GEM, 2),
         potion: bakeMatrix(POTION_M, PAL_POTION, 2),
         iceOrb: bakeMatrix(ICEORB_M, PAL_ICEORB, 3),
         chestClosed: bakeMatrix(CHEST_CLOSED, PAL_CHEST, 3),
         chestOpen: bakeMatrix(CHEST_OPEN, { ...PAL_CHEST, y: "#ffe97a" }, 3)
       };
-
-      this._loadImages();
     }
 
     _loadImages() {
