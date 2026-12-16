@@ -1,7 +1,7 @@
 /* 《沁沁的游戏世界冒险》Service Worker —— OPT-06（v3.2.0）
  * Cache-First 静态缓存：弱网 / 飞行模式下主屏幕 PWA 可完整离线游玩
  * 发版时必须递增 CACHE_VERSION（见项目说明「发布前 Checklist」） */
-const CACHE_VERSION = "eightbit-cache-v3.3.2";
+const CACHE_VERSION = "eightbit-cache-v3.3.3";
 // css/js 引用带版本参数（index.html 同步写死 ?v=），URL 变化破除微信等不支持 SW 的内置浏览器 HTTP 缓存
 const V = "?v=" + CACHE_VERSION.replace("eightbit-cache-", "");
 const PRECACHE = [
