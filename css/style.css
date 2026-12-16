@@ -379,16 +379,18 @@ html, body {
   color: #fff4b0;
 }
 
-/* Touch Controls：贴角落 + 小尺寸 + 闲置半透明（按下变实），尽量只压在底部地面条上，不挡主角与敌人 */
+/* Touch Controls（横屏）：街机式左右分组 —— 左方向键 / 右动作键，整体垂直居中，不再贴底 */
 #touch-controls {
   position: absolute;
   left: 0;
   right: 0;
-  bottom: calc(6px + env(safe-area-inset-bottom, 0px));
-  padding: 0 calc(10px + env(safe-area-inset-right, 0px)) 0 calc(10px + env(safe-area-inset-left, 0px));
+  top: 50%;
+  bottom: auto;
+  transform: translateY(-50%);
+  padding: 0 calc(16px + env(safe-area-inset-right, 0px)) 0 calc(16px + env(safe-area-inset-left, 0px));
   display: flex;
   justify-content: space-between;
-  align-items: flex-end;
+  align-items: center;
   pointer-events: none;
   z-index: 18;
 }
@@ -503,6 +505,8 @@ body.portrait-deck .tool-btn {
 body.portrait-deck #touch-controls {
   top: calc(var(--deck-top) + 58px);
   bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  transform: none; /* 覆盖横屏的垂直居中，竖屏操作台仍按 deck 顶部定位 */
+  align-items: flex-end; /* 竖屏保持原来的底对齐分组 */
   padding: 0 calc(14px + env(safe-area-inset-right, 0px)) 0 calc(14px + env(safe-area-inset-left, 0px));
 }
 /* 操作台中部淡雅水印 + 操作提示（不拦截点击） */
