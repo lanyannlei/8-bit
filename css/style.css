@@ -529,12 +529,23 @@ body.portrait-deck .tool-btn {
   font-size: 14px;
 }
 body.portrait-deck #touch-controls {
-  /* 按键组放在操作台中部（原「8-BIT」水印位置附近），不再贴屏幕最底 */
+  /* 按键组放在操作台中部（原「8-BIT」水印位置附近），不再贴屏幕最底。
+     番外解锁后右侧多一枚 ⚽ 键：改为左/右两列网格，右侧按钮组在窄屏自动换行，避免溢出屏幕。 */
   top: calc(var(--deck-top) + 58px);
   bottom: calc(16px + env(safe-area-inset-bottom, 0px));
   transform: none;
-  align-items: center;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: clamp(8px, 2vw, 14px);
+  align-items: end;
+  align-content: end;
   padding: 0 calc(14px + env(safe-area-inset-right, 0px)) 0 calc(14px + env(safe-area-inset-left, 0px));
+}
+body.portrait-deck .touch-right { min-width: 0; }
+body.portrait-deck .touch-main,
+body.portrait-deck .touch-assist {
+  flex-wrap: wrap;
+  justify-content: flex-end;
 }
 /* 操作台中部改放按键组，原「8-BIT 像素大冒险」水印与操作提示文字已按需求移除 */
 body.portrait-deck #touch-controls::before,

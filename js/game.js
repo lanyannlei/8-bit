@@ -21,6 +21,7 @@
   const btnCrt = document.getElementById("btn-crt");
   const btnMute = document.getElementById("btn-mute");
   const btnPause = document.getElementById("btn-pause");
+  const btnToggleStriker = document.getElementById("btn-toggle-striker");
   const btnSkipCutscene = document.getElementById("btn-skip-cutscene");
   const titleOverlay = document.getElementById("title-overlay");
   const pauseOverlay = document.getElementById("pause-overlay");
@@ -40,11 +41,12 @@
           unlockedStage: Math.max(1, Math.min(10, d.unlockedStage | 0 || 1)),
           clearedAll: !!d.clearedAll,
           bestRanks: (d.bestRanks && typeof d.bestRanks === "object") ? d.bestRanks : {},
-          strikerUnlocked: !!d.strikerUnlocked // 番外好友章：星萌射手入队（第 11 关通关后常驻）
+          strikerUnlocked: !!d.strikerUnlocked, // 番外好友章：星萌射手入队（第 11 关通关后常驻）
+          strikerAssist: d.strikerAssist !== false // 主关卡是否带好友助阵（老存档默认开）
         };
       }
     } catch (e) {}
-    return { unlockedStage: 1, clearedAll: false, bestRanks: {}, strikerUnlocked: false };
+    return { unlockedStage: 1, clearedAll: false, bestRanks: {}, strikerUnlocked: false, strikerAssist: true };
   }
   let save = loadSave();
   function persistSave() {
@@ -76,6 +78,57 @@
     if (spBtn) spBtn.classList.toggle("hidden", !save.clearedAll);
     const spDirect = document.getElementById("btn-start-l11");
     if (spDirect) spDirect.classList.toggle("hidden", !save.clearedAll);
+    syncStrikerToggleUI();
+  }
+
+  // ===== 番外好友：主关卡助阵开关 =====
+  // 第 11 关剧情强制出场；通关解锁后，主关卡由 strikerAssist 存档位决定，可用 T / 暂停菜单随时切换。
+  function isStrikerForced() { return !!(level && level.id === 11); }
+  function shouldStrikerJoin() {
+    return !!(level && (level.id === 11 || (save.strikerUnlocked && save.strikerAssist)));
+  }
+  function syncStrikerToggleUI() {
+    if (!btnToggleStriker) return;
+    const usable = !!save.strikerUnlocked && !isStrikerForced();
+    btnToggleStriker.classList.toggle("hidden", !usable);
+    btnToggleStriker.textContent = save.strikerAssist ? "⚽ 好友助阵：开（T键切换）" : "⚽ 好友助阵：关（T键切换）";
+  }
+  function spawnStrikerNow() {
+    if (striker || !hero || !window.StarStrikerModule) return;
+    const SM = window.StarStrikerModule;
+    striker = new SM.StarStrikerCompanion({
+      spriteImage: document.getElementById("preload-striker-strip"),
+      portraitImage: document.getElementById("preload-striker-portrait"),
+      layout: "strip6x1",
+      displaySize: 58,
+      x: hero.x - 52,
+      y: hero.y
+    });
+  }
+  function syncStrikerPresence() {
+    const join = shouldStrikerJoin();
+    document.body.classList.toggle("striker-joined", join);
+    const strikerBtn = document.getElementById("btn-striker");
+    if (strikerBtn) strikerBtn.classList.toggle("hidden", !join);
+    if (!join) {
+      striker = null;
+      strikerBoost = { ratio: 1, timer: 0 };
+    } else {
+      spawnStrikerNow();
+    }
+    syncStrikerToggleUI();
+  }
+  function toggleStrikerAssist() {
+    if (!save.strikerUnlocked || isStrikerForced()) return;
+    if (scene !== "playing" && scene !== "paused") return;
+    save.strikerAssist = !save.strikerAssist;
+    persistSave();
+    syncStrikerPresence();
+    if (hero) {
+      addFloatText(hero.x + hero.w / 2, hero.y - 30,
+        save.strikerAssist ? "好友助阵开启!" : "好友暂时休息",
+        save.strikerAssist ? "#ffe066" : "#b9cdf2", 16, true);
+    }
   }
 
   // Input State
@@ -582,26 +635,14 @@
 
     RetroAudio.playBGM((stageNum === 2 || stageNum === 4 || stageNum === 6 || stageNum === 8 || stageNum === 10) ? "boss" : stageNum === 3 ? "ice" : stageNum === 5 ? "lava" : (stageNum === 7 || stageNum === 9) ? "space" : "forest");
 
-    // ===== 番外好友章：星萌射手初始化（第 11 关强制出场；通关番外后全关卡常驻助阵）=====
+    // ===== 番外好友章：星萌射手初始化（第 11 关强制出场；其余关卡按助阵开关决定）=====
     striker = null;
     strikerBoost = { ratio: 1, timer: 0 };
     storyDialog = null;
     spBossSpawned = false;
     spSunlight = stageNum === 11 ? 1 : 0;
     const SM = window.StarStrikerModule;
-    const canJoin = stageNum === 11 || save.strikerUnlocked;
-    const strikerBtn = document.getElementById("btn-striker");
-    if (strikerBtn) strikerBtn.classList.toggle("hidden", !canJoin);
-    if (SM && canJoin && hero) {
-      striker = new SM.StarStrikerCompanion({
-        spriteImage: document.getElementById("preload-striker-strip"),
-        portraitImage: document.getElementById("preload-striker-portrait"),
-        layout: "strip6x1",
-        displaySize: 58,
-        x: hero.x - 52,
-        y: hero.y
-      });
-    }
+    syncStrikerPresence();
     if (stageNum === 11 && SM && window.Level11FriendData) {
       const D = window.Level11FriendData.LEVEL11_DIALOGUES;
       storyDialog = new SM.StoryDialogOverlay(D.intro, dialogPortraits(), () => {
@@ -627,6 +668,7 @@
       prevScene = scene;
       scene = "paused";
       pauseOverlay.classList.remove("hidden");
+      syncStrikerToggleUI();
     } else if (scene === "paused") {
       scene = prevScene;
       pauseOverlay.classList.add("hidden");
@@ -5265,11 +5307,11 @@
         g.stroke();
       }
       if (e.state === "burn") {
-        const g = g.createLinearGradient(-260, 0, 260, 0);
-        g.addColorStop(0, "rgba(192,124,255,0)");
-        g.addColorStop(0.5, "rgba(220,160,255,0.95)");
-        g.addColorStop(1, "rgba(192,124,255,0)");
-        g.fillStyle = g;
+        const beamGrad = g.createLinearGradient(-260, 0, 260, 0);
+        beamGrad.addColorStop(0, "rgba(192,124,255,0)");
+        beamGrad.addColorStop(0.5, "rgba(220,160,255,0.95)");
+        beamGrad.addColorStop(1, "rgba(192,124,255,0)");
+        g.fillStyle = beamGrad;
         g.fillRect(-260, -11, 520, 22);
       }
       g.rotate(Math.sin(e.anim * 1.4) * 0.18);
@@ -6649,6 +6691,10 @@
       btnMute.textContent = m ? "🔇" : "🔊";
       return;
     }
+    if (code === "KeyT") {
+      toggleStrikerAssist();
+      return;
+    }
 
     if (code === "ArrowLeft" || code === "KeyA") keys.left = true;
     if (code === "ArrowRight" || code === "KeyD") keys.right = true;
@@ -6845,6 +6891,7 @@
   if (btnSpLevel) btnSpLevel.onclick = startSP;
   document.getElementById("btn-resume").onclick = () => togglePause();
   document.getElementById("btn-restart-stage").onclick = () => startLevel(level ? level.id : 1, false);
+  if (btnToggleStriker) btnToggleStriker.onclick = toggleStrikerAssist;
   document.getElementById("btn-goto-boss").onclick = () => {
     // 普通关→对应首领关；已在首领关则重开当前首领（之前 id 4/6/8/10 会误跳回熔岩巨怪）
     const bossOf = { 1: 2, 2: 2, 3: 4, 4: 4, 5: 6, 6: 6, 7: 8, 8: 8, 9: 10, 10: 10 };
@@ -6917,7 +6964,7 @@
       }
       resetArmed = false;
       clearTimeout(resetTimer);
-      save = { unlockedStage: 1, clearedAll: false, bestRanks: {}, strikerUnlocked: false };
+      save = { unlockedStage: 1, clearedAll: false, bestRanks: {}, strikerUnlocked: false, strikerAssist: true };
       persistSave();
       if (window.StarStrikerModule) window.StarStrikerModule.UnlockStorage.reset(); // 番外解锁标记一并清除
       godMode = false;
@@ -6935,11 +6982,21 @@
   btnSkipCutscene.classList.remove("hidden");
 
   let lastTs = performance.now();
+  let lastFrameErrorAt = -1e9;
   function loop(ts) {
     const dt = Math.min(0.035, (ts - lastTs) / 1000);
     lastTs = ts;
-    update(dt);
-    render();
+    try {
+      update(dt);
+      render();
+    } catch (err) {
+      // 单帧异常不能让 requestAnimationFrame 链条断裂，否则整局会表现为“卡死”。
+      // 节流日志避免同一 bug 每帧刷屏；回归测试仍会捕获 pageerror/console.error。
+      if (ts - lastFrameErrorAt > 3000) {
+        console.error("[8-bit] frame error:", err);
+        lastFrameErrorAt = ts;
+      }
+    }
     requestAnimationFrame(loop);
   }
   requestAnimationFrame(loop);
