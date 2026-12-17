@@ -8,6 +8,7 @@
 * **GitHub Pages 镜像**：<https://lanyannlei.github.io/8-bit/>
 * **GitHub 仓库**：<https://github.com/lanyannlei/8-bit>
 * **详细项目说明（架构 / 玩法系统 / 测试 / 部署）**：[docs/项目说明.md](docs/项目说明.md)
+* **交付文档（交接给另一位开发者 / 另一个 AI，含 Git 与线上更新完整流程）**：[docs/交付文档.md](docs/交付文档.md)
 
 ## 快速运行与部署
 
