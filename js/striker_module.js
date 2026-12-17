@@ -207,7 +207,7 @@
       this.spriteImage = o.spriteImage || null;
       this.portraitImage = o.portraitImage || null;
       this.layout = o.layout || 'strip6x1'; // 推荐直接使用 6x1 脚底对齐精灵条
-      this.displaySize = o.displaySize || 58;
+      this.displaySize = o.displaySize || 90; // 与主角/伙伴同量级（主角约 72px 高，伙伴 100 帧）
 
       this.x = o.x || 120;
       this.y = o.y || 400;
@@ -296,26 +296,44 @@
 
       // 跟随沁沁：站到主角身后 52px，脚底与主角同一地面
       // 注意：主引擎的朝向字段是 hero.dir（+1 右 / -1 左），不存在 hero.facing
+      // 位移跟随不再被射门/加油动画状态暂停；被甩开过远直接归位，保证任何情况下都不会掉队后停跟
       const hero = env && env.hero;
-      if (hero && this.state !== 'skill' && this.state !== 'attack' && this.state !== 'ultimate') {
+      if (hero) {
         const face = (typeof hero.dir === 'number' ? hero.dir : (hero.facing || 1)) || 1;
         const heroCX = hero.x + (hero.w || 36) * 0.5;
         const targetX = heroCX - face * 52;
         const targetY = hero.y + (hero.h || 64); // hero.y 是顶部；射手 y 是脚底
         const dx = targetX - this.x;
         const dy = targetY - this.y;
-        // 主角疾跑上限 345；近距离保持普通速度，远距离（传送/跳跃）快速追回
-        const speed = Math.abs(dx) > 240 ? 760 : 400;
+        const dist = Math.abs(dx);
+        const heroSpeed = Math.abs(hero.vx || 0);
+        // 近距普通跟随 / 中距快速追赶：速度始终高于主角当前速度（疾跑上限 345）
+        const nearSpeed = Math.max(520, heroSpeed + 220);
+        const farSpeed = Math.max(900, heroSpeed + 420);
 
-        if (Math.abs(dx) > 6) {
-          this.x += Math.sign(dx) * Math.min(Math.abs(dx), speed * dt);
-          this.facing = dx >= 0 ? 1 : -1;
-          this.state = Math.abs(dy) > 24 ? 'jump' : 'run';
-        } else {
-          this.facing = face;
-          this.state = Math.abs(dy) > 24 ? 'jump' : 'idle';
+        if (dist > 560) {
+          this.x = targetX; // 远距离（复活/传送/被甩开）直接瞬移归位
+        } else if (dist > 4) {
+          const speed = dist > 200 ? farSpeed : nearSpeed;
+          this.x += Math.sign(dx) * Math.min(dist, speed * dt);
         }
-        this.y += dy * Math.min(1, dt * 10);
+        if (Math.abs(dy) > 480) {
+          this.y = targetY;
+        } else {
+          this.y += dy * Math.min(1, dt * 12);
+        }
+
+        // 仅在动作演出期间保留姿势（射门/加油/合体），位移仍照常跟随；演出结束立即恢复跑跳状态
+        const actionLocked = this.stateTimer > 0 && (this.state === 'skill' || this.state === 'attack' || this.state === 'ultimate');
+        if (!actionLocked) {
+          if (dist > 6) {
+            this.facing = dx >= 0 ? 1 : -1;
+            this.state = Math.abs(dy) > 24 ? 'jump' : 'run';
+          } else {
+            this.facing = face;
+            this.state = Math.abs(dy) > 24 ? 'jump' : 'idle';
+          }
+        }
       }
 
       for (let i = this.balls.length - 1; i >= 0; i--) {
@@ -371,7 +389,9 @@
         ctx.translate(drawX, drawY);
         ctx.scale(this.facing, 1);
         const size = this.displaySize;
-        ctx.drawImage(this.spriteImage, sx, sy, sw, sh, -size * 0.5, -size, size, size);
+        // 精灵条帧 128px，角色脚底在 y=122，底部留 6px 透明边；下移补偿使脚底精确落在地面锚点
+        const footInset = this.layout === 'strip6x1' ? size * (6 / 128) : 0;
+        ctx.drawImage(this.spriteImage, sx, sy, sw, sh, -size * 0.5, -size + footInset, size, size);
         ctx.restore();
       }
 

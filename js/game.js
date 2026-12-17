@@ -72,7 +72,8 @@
   }
   function applySaveUI() {
     const dbg = document.getElementById("debug-shortcuts");
-    if (dbg) dbg.classList.toggle("hidden", !godMode && !save.clearedAll);
+    // 首页默认不显示全部直通关卡按钮；仅调试模式（?debug=1 / localhost）下按原逻辑提供快捷入口
+    if (dbg) dbg.classList.toggle("hidden", !DEBUG_MODE || (!godMode && !save.clearedAll));
     // 番外好友章入口：全作通关后出现；解锁后标题页「好友番外」常驻
     const spBtn = document.getElementById("btn-sp-level");
     if (spBtn) spBtn.classList.toggle("hidden", !save.clearedAll);
@@ -100,7 +101,7 @@
       spriteImage: document.getElementById("preload-striker-strip"),
       portraitImage: document.getElementById("preload-striker-portrait"),
       layout: "strip6x1",
-      displaySize: 58,
+      displaySize: 90,
       x: hero.x + hero.w * 0.5 - (hero.dir || 1) * 52,
       y: hero.y + hero.h // 射手 y 是脚底，必须对齐主角脚底而不是顶部
     });
