@@ -15,7 +15,10 @@
     }
 
     // 汇总总线：master → 低通 → 增益 → destination（OPT-08）
+    // 注意：部分环境（如无音频输出的 WebKit / 用户拒绝授权）拿不到 AudioContext，
+    // 此时 _bus() 返回 null，调用方必须自行判空——否则会抛 "null is not an object"。
     _bus() {
+      if (!this.ctx) return null;
       if (!this.duckFilter) {
         this.duckFilter = this.ctx.createBiquadFilter();
         this.duckFilter.type = "lowpass";
@@ -42,8 +45,14 @@
       if (!this.ctx) {
         const AC = window.AudioContext || window.webkitAudioContext;
         if (!AC) return;
-        this.ctx = new AC();
-        this._bus();
+        // 某些环境（无音频输出 / 用户拒绝授权）构造 AudioContext 会抛错，不能让异常冒泡打断游戏
+        try {
+          this.ctx = new AC();
+          this._bus();
+        } catch (e) {
+          this.ctx = null;
+          return;
+        }
       }
       // 不只看 suspended：iOS 来电 / Siri / 切后台后 AudioContext 会变成 "interrupted"，同样需要 resume 才能恢复出声
       if (this.ctx.state !== "running" && typeof this.ctx.resume === "function") {
@@ -76,7 +85,9 @@
       gain.gain.linearRampToValueAtTime(vol, now + 0.008);
       gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
       osc.connect(gain);
-      gain.connect(this._bus());
+      const bus = this._bus();
+      if (!bus) return;
+      gain.connect(bus);
       osc.start(now);
       osc.stop(now + dur + 0.015);
     }
@@ -98,7 +109,9 @@
       gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
       src.connect(filter);
       filter.connect(gain);
-      gain.connect(this._bus());
+      const bus = this._bus();
+      if (!bus) return;
+      gain.connect(bus);
       src.start(now);
       src.stop(now + dur + 0.01);
     }
@@ -257,6 +270,8 @@
       this.bgmTrack = track;
       if (this.muted) return;
       this.unlock();
+      // 拿不到 AudioContext（无音频支持的环境）就静音降级运行，不能访问 null.currentTime
+      if (!this.ctx) return;
       if (this.bgmTimer) clearInterval(this.bgmTimer);
       this.bgmStep = 0;
 
